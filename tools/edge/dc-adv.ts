@@ -3,7 +3,7 @@
 // سلاسل شهرية منذ 2016 لثلاث مناطق: داخل حدود الأرض · حلقة الصحراء المحيطة (مرجع) · نقطة البئر (30 م)
 // Sentinel-2: نسبة الزراعة (NDVI) · الرطوبة (NDMI) · التربة العارية (BSI) · المياه المكشوفة (MNDWI)
 // Sentinel-1: الرادار VV (رطوبة التربة والري حتى بدون زراعة)
-// 8 طلبات فقط لكل فحص (حماية حصة Copernicus) · يقف فوراً عند 429/503
+// + مؤشر الألواح الشمسية الطيفي (للمصفوفات الكبيرة فقط · الصغيرة أقل من بكسل 10 م) · 8 طلبات فقط لكل فحص (حماية حصة Copernicus) · يقف فوراً عند 429/503
 // جميع الحقوق محفوظة للمصمم والمطور - م/ أسامه حسن بدري - 01145060007
 // =====================================================================
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -34,10 +34,11 @@ async function stats(t: string, body: unknown) {
   throw new Error(last);
 }
 const S2 = (l1c: boolean) => `//VERSION=3
-function setup(){return{input:[{bands:["B02","B03","B04","B08","B8A","B11",${l1c ? "" : "\"SCL\","}"dataMask"]}],output:[{id:"ix",bands:5,sampleType:"FLOAT32"},{id:"dataMask",bands:1}]}}
+function setup(){return{input:[{bands:["B02","B03","B04","B08","B8A","B11","B12",${l1c ? "" : "\"SCL\","}"dataMask"]}],output:[{id:"ix",bands:6,sampleType:"FLOAT32"},{id:"dataMask",bands:1}]}}
 function evaluatePixel(s){var ok=s.dataMask;${l1c ? "if(s.B02>0.3&&s.B03>0.3)ok=0;" : "if(s.SCL==3||s.SCL==8||s.SCL==9||s.SCL==10||s.SCL==0||s.SCL==1)ok=0;"}
 var nd=(s.B08-s.B04)/(s.B08+s.B04+1e-6),nm=(s.B8A-s.B11)/(s.B8A+s.B11+1e-6),bs=((s.B11+s.B04)-(s.B08+s.B02))/((s.B11+s.B04)+(s.B08+s.B02)+1e-6),mw=(s.B03-s.B11)/(s.B03+s.B11+1e-6);
-return{ix:[nd>=0.25?1:0,nd,nm,bs,mw>0.1?1:0],dataMask:[ok]}}`;
+var pv=(nd<0.15&&s.B11<0.2&&s.B12<0.18&&mw<0.1&&s.B02>0.04&&s.B02<0.22&&s.B02>=s.B04*0.95)?1:0;
+return{ix:[nd>=0.25?1:0,nd,nm,bs,mw>0.1?1:0,pv],dataMask:[ok]}}`;
 const S1 = `//VERSION=3
 function setup(){return{input:[{bands:["VV","dataMask"]}],output:[{id:"vv",bands:1,sampleType:"FLOAT32"},{id:"dataMask",bands:1}]}}
 function evaluatePixel(s){return{vv:[10*Math.log(Math.max(s.VV,1e-5))/Math.LN10],dataMask:[s.dataMask]}}`;
@@ -68,7 +69,7 @@ export async function handle(b: any) {
     aggregation: { timeRange: { from: "2016-01-01T00:00:00Z", to: to + "T23:59:59Z" }, aggregationInterval: { of: "P1M" }, resx: 20 / kx, resy: 20 / ky, evalscript: S1 },
     calculations: { default: {} },
   });
-  const pick = (rows: any[]) => rows.map((it) => { const B = it?.outputs?.ix?.bands; const s = B?.B0?.stats; if (!s || !(s.sampleCount > (s.noDataCount || 0))) return null; const valid = 1 - (s.noDataCount || 0) / s.sampleCount; const g = (k: string) => { const v = B?.[k]?.stats?.mean; return isFinite(v) ? +Number(v).toFixed(4) : null; }; return [String(it.interval?.from || "").slice(0, 7), g("B0"), g("B1"), g("B2"), g("B3"), g("B4"), +valid.toFixed(2)]; }).filter((x) => x && (x[6] as number) > 0.3);
+  const pick = (rows: any[]) => rows.map((it) => { const B = it?.outputs?.ix?.bands; const s = B?.B0?.stats; if (!s || !(s.sampleCount > (s.noDataCount || 0))) return null; const valid = 1 - (s.noDataCount || 0) / s.sampleCount; const g = (k: string) => { const v = B?.[k]?.stats?.mean; return isFinite(v) ? +Number(v).toFixed(4) : null; }; return [String(it.interval?.from || "").slice(0, 7), g("B0"), g("B1"), g("B2"), g("B3"), g("B4"), +valid.toFixed(2), g("B5")]; }).filter((x) => x && (x[6] as number) > 0.3);
   const pv = (rows: any[]) => rows.map((it) => { const s = it?.outputs?.vv?.bands?.B0?.stats; return s && s.sampleCount > (s.noDataCount || 0) && isFinite(s.mean) ? [String(it.interval?.from || "").slice(0, 7), +Number(s.mean).toFixed(2)] : null; }).filter(Boolean);
   const jobs: Record<string, Promise<any[]>> = {};
   for (const g of ["land", "ring", "well"]) { jobs[g + "A"] = s2(G[g], "2016-01-01", "2018-12-31", true); jobs[g + "B"] = s2(G[g], "2019-01-01", to, false); }
@@ -79,7 +80,7 @@ export async function handle(b: any) {
   if (errs.some((e) => /cdse_busy/.test(e))) return json({ error: "cdse_busy" }, 503);
   const S: Record<string, any[]> = {};
   for (const g of ["land", "ring", "well"]) S[g] = [...pick(out[g + "A"] || []), ...pick(out[g + "B"] || [])];
-  return json({ ok: true, cols: ["m", "veg", "ndvi", "ndmi", "bsi", "wat", "valid"], s2: S, vv: { land: pv(out.vvL || []), ring: pv(out.vvR || []) }, errs, to });
+  return json({ ok: true, cols: ["m", "veg", "ndvi", "ndmi", "bsi", "wat", "valid", "pv"], s2: S, vv: { land: pv(out.vvL || []), ring: pv(out.vvR || []) }, errs, to });
 }
 
 Deno.serve(async (req) => {

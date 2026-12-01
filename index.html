@@ -15,6 +15,7 @@
 .agd{margin:8px 0;padding:10px;border:1px dashed #777;border-radius:12px}.agdh{display:block;margin-bottom:6px}.agdk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}@media(max-width:720px){.agdk{grid-template-columns:1fr 1fr}}.agdc{border:1px solid #bbb;border-radius:9px;padding:6px 8px;display:flex;flex-direction:column}.agdc span{font-size:11px;color:var(--muted)}.agdc b{font-size:13px}.agdc small{font-size:10.5px;color:var(--muted)}.agdt{width:100%;border-collapse:collapse;font-size:.84em;margin:6px 0}.agdt th,.agdt td{border:1px solid #bbb;padding:3px 6px;text-align:center}.agdt th{background:#eee}.agdleg{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}.agdleg i{display:inline-block;width:10px;height:10px;margin-inline-end:4px;border:1px solid #555;vertical-align:middle}.orchb{display:block;margin:4px auto 0;font:inherit;font-size:11.5px;padding:2px 8px;border-radius:14px;border:1px solid #6a8f5a;background:transparent;color:inherit;cursor:pointer}.orchb.on{background:#2f6b2f;color:#fff;border-color:#2f6b2f}
 .lpdl,.lpdlh{display:none}.lpdl{text-decoration:none}.lpdl .ico{fill:currentColor;stroke:none}.lpdl small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lpdlh{font-size:12px;color:#E5BD63;text-decoration:none;text-align:center;margin-top:-4px}
 @media (max-width:900px){.ldl{display:none}.lpdl{display:flex}.lpdlh{display:block}}
+@media (max-width:700px){.filters.rqchips{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.filters.rqchips .chip{width:100%!important;min-width:0;max-width:none;justify-content:flex-start;margin:0;flex:none}.filters.rqchips .chip small{margin-inline-start:auto}.filters.rqflt>*{flex:1 1 100%!important;width:100%!important;max-width:none!important;min-width:0}.filters.rqflt .btn{justify-content:center}}
 </style></head><body><title>منظومة تراخيص الآبار بالخارجة</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2324,8 +2325,8 @@ VIEWS.requests=()=>{
   const cities=[...new Set(R.map(r=>r.city))].sort();
   const chips=[['all','الكل',R.length,'var(--ink)'],...STAGES.map(s=>[String(s.n),s.t,c[s.n],sc(s.n)]),['7','تم التسليم',c[7],'var(--ok)'],['0','مرفوض',c[0],'var(--bad)']];
   return `<div class="ph"><div><h2>الطلبات</h2><p>${list.length} طلب ${F.dq?'· عرض '+DQN[F.dq]:''}${F.q?' · بحث: '+esc(F.q):''}</p></div><div class="filters">${ioBar('req')}${can(0)?`<a class="btn pri" href="#new" data-go="new">${ico('new')} طلب جديد</a>`:''}</div></div>
-  <div class="filters">${chips.map(ch=>`<button class="chip ${F.stage===ch[0]?'on':''}" data-fstage="${ch[0]}"><i style="background:${ch[3]}"></i>${ch[1]} <small>${ch[2]}</small></button>`).join('')}</div>
-  <div class="filters">
+  <div class="filters rqchips">${chips.map(ch=>`<button class="chip ${F.stage===ch[0]?'on':''}" data-fstage="${ch[0]}"><i style="background:${ch[3]}"></i>${ch[1]} <small>${ch[2]}</small></button>`).join('')}</div>
+  <div class="filters rqflt">
    <label class="search" style="flex:2 1 220px"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rq" placeholder="بحث في الطلبات" value="${esc(F.q)}"></label>
    <select class="inp" id="fcity" aria-label="المنطقة"><option value="">كل المناطق</option>${cities.map(x=>`<option ${F.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
    <select class="inp" id="firr" aria-label="إدارة الري"><option value="">كل إدارات الري</option>${ADMB.irr.map(x=>`<option value="${x.k}" ${F.irr===x.k?'selected':''}>${x.n}</option>`).join('')}<option value="out" ${F.irr==='out'?'selected':''}>⚠ خارج المحافظة / بدون إحداثيات</option></select>    <select class="inp" id="fkind" aria-label="نوع البئر"><option value="">كل الأنواع</option><option ${F.kind==='قائم'?'selected':''}>قائم</option><option ${F.kind==='جديد'?'selected':''}>جديد</option><option ${F.kind==='تجديد ترخيص'?'selected':''}>تجديد ترخيص</option></select>
@@ -10135,7 +10136,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.01-2159';
+const APP_VER='2026.12.01-2206';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

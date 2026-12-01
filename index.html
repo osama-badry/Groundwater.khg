@@ -352,6 +352,9 @@ ul.clean{margin:6px 0 0;padding-inline-start:18px;display:flex;flex-direction:co
 .lstats span{font-size:12px;color:#B9C8C6}
 @keyframes rise{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:900px){.lwrap{flex-direction:column;justify-content:flex-start;gap:20px}.lhero{max-width:none;width:100%}.lhero p{display:none}.lhero h2{font-size:26px}.lcard{width:100%;max-width:none}}
+/* شاشة طولية عريضة (موبايل بوضع سطح المكتب أو تابلت رأسي): عمود واحد يبدأ من فوق بدل التوسيط اللي بيعمل فراغات */
+@media (min-width:901px) and (max-aspect-ratio:1/1){.lwrap{flex-direction:column;justify-content:flex-start;align-items:center;gap:22px;min-height:0;padding-top:20px;padding-bottom:28px}.lcard{order:1;width:min(560px,100%)}.lhero{order:2;max-width:760px;width:100%;align-items:center;text-align:center}.lhero p{max-width:none}.lmapw{margin-inline:auto}.ldl{position:relative;top:auto;left:auto;margin:20px auto 0;max-width:min(560px,calc(100% - 32px))}}
+@media (min-width:901px) and (max-aspect-ratio:3/5){.lwrap,.ldl{zoom:1.38}.ldl{max-width:min(560px,calc(72% - 24px))}}
 
 .lmapw{background:rgb(6 22 27/.55);border:1px solid rgb(127 214 211/.25);border-radius:16px;padding:10px 12px;backdrop-filter:blur(6px);text-shadow:none;max-width:460px}
 .lmapw svg{display:block;width:100%;height:auto;direction:ltr}
@@ -10127,7 +10130,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.01-1859';
+const APP_VER='2026.12.01-2155';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

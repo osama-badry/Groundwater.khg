@@ -3,6 +3,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>[hidden]{display:none!important}.satage{margin:8px 0;padding:8px 10px;border:1px dashed #777;border-radius:10px;background:rgba(14,95,102,.04)}.satage>b{display:block;margin-bottom:4px}.satage table{width:100%;border-collapse:collapse;font-size:.84em;margin:4px 0}.satage th,.satage td{border:1px solid #bbb;padding:3px 6px;text-align:center}.satage th{background:#eee}
 .srage2{table-layout:auto;width:100%}.srage2 th,.srage2 td{font-size:7.8pt;padding:2px 3px}.srage2 td{white-space:nowrap}.srage2 td:first-child .mn{white-space:nowrap}
+.dlbox{max-width:860px;width:min(860px,96vw)}.dlg{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.dlg{grid-template-columns:1fr}}.dlc{border:1px solid var(--line,#d6dfe0);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(160deg,color-mix(in srgb,var(--teal,#0e5f66) 6%,transparent),transparent)}.dlh{display:flex;gap:10px;align-items:center}.dlh b{display:block;font-size:17px}.dlh small{color:var(--muted)}.dli{font-size:30px;width:52px;height:52px;display:grid;place-items:center;border-radius:14px;background:color-mix(in srgb,var(--teal,#0e5f66) 12%,transparent)}.dlm{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}.dlm span{border:1px solid var(--line,#d6dfe0);border-radius:20px;padding:1px 10px}.dlbtn{justify-content:center;font-size:15px;padding:10px}.dll{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.8}.dlq{display:flex;gap:10px;align-items:flex-start}.dlqr{width:112px;flex:none;background:#fff;border-radius:10px;padding:4px}.dlqr svg{width:100%;height:auto;display:block}.dlf{display:flex;flex-direction:column;gap:2px;margin-top:10px;font-size:12px;color:var(--muted)}
 </style></head><body><title>منظومة تراخيص الآبار بالخارجة</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1919,6 +1920,7 @@ tr.spsame td{background:color-mix(in srgb,var(--gold) 8%,transparent)}tr.spbad t
       <button class="lbtn" type="submit">دخول إلى المنظومة</button>
       <button type="button" class="lbio" id="lbio" data-biogo hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 11v3M8.5 7.5A5 5 0 0 1 17 11v2a12 12 0 0 1-1 5M7 11a5 5 0 0 1 .3-1.7M7 14a15 15 0 0 0 1.5 5M10 11a2 2 0 0 1 4 0v2a15 15 0 0 1-1.5 6.5M4.5 16A20 20 0 0 1 4 11a8 8 0 0 1 14-5.3M20 15a17 17 0 0 0 .3-4"/></svg><span>الدخول بالبصمة</span></button>
       <button type="button" class="lportal" data-portal="track"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span><b>بوابة المواطن</b><small>استعلم عن حالة طلبك برقم المتابعة</small></span></button>
+      <button type="button" class="lportal" data-dl><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="1.5"/><path d="M7 18h5M9.5 14v4"/><rect x="17" y="8" width="5" height="12" rx="1"/></svg><span><b>تحميل برنامج الكمبيوتر وتطبيق أندرويد</b><small>بيتحدثوا تلقائياً · ويندوز وأندرويد</small></span></button>
       <button type="button" class="lportal linst" data-install hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><rect x="4" y="17" width="16" height="4" rx="1"/></svg><span><b>تثبيت المنظومة كتطبيق</b><small>أيقونة على الشاشة · تعمل بدون إنترنت</small></span></button>
       <button type="button" class="lact" id="lactBtn">تفعيل على جهاز جديد بكود التفعيل</button>
       <div class="lactbox" id="lactBox" hidden><label class="lf"><span>كود التفعيل</span><input id="lcode" dir="ltr" placeholder="WLK-XXXX-XXXX-XXXX" autocomplete="off"></label><button type="button" class="lbtn2" id="lactGo">تفعيل هذا الجهاز</button><div class="lok" id="lok" hidden></div></div>
@@ -1943,7 +1945,7 @@ tr.spsame td{background:color-mix(in srgb,var(--gold) 8%,transparent)}tr.spbad t
       <small>الإدارة العامة للمياه الجوفية<br>بالخارجة ودرب الأربعين</small>
     </div>
     <nav class="menu" id="menu"></nav>
-    <div class="side-acts"><button id="sSync" data-sync><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg><span>مركز المزامنة</span></button><button id="sPw" data-mypw><svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>تغيير كلمة المرور</button><button id="sTheme"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>تبديل المظهر</button><button data-install hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><rect x="4" y="17" width="16" height="4" rx="1"/></svg>تثبيت كتطبيق</button><button data-appchk><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4"/><path d="M12 8v5l3 2"/></svg><span id="appverS">الإصدار</span></button><button id="sOut"><svg class="ico" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>تسجيل الخروج</button></div>
+    <div class="side-acts"><button id="sSync" data-sync><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg><span>مركز المزامنة</span></button><button id="sPw" data-mypw><svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>تغيير كلمة المرور</button><button id="sTheme"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>تبديل المظهر</button><button data-install hidden><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><rect x="4" y="17" width="16" height="4" rx="1"/></svg>تثبيت كتطبيق</button><button data-dl><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="1.5"/><path d="M7 18h5M9.5 14v4"/><rect x="17" y="8" width="5" height="12" rx="1"/></svg>تحميل البرامج (كمبيوتر / أندرويد)</button><button data-appchk><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4"/><path d="M12 8v5l3 2"/></svg><span id="appverS">الإصدار</span></button><button id="sOut"><svg class="ico" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>تسجيل الخروج</button></div>
     <div class="side-foot"><div class="crb sm" dir="rtl"><svg class="crm" viewBox="0 0 40 40" aria-hidden="true"><path d="M9 5v22.5a8.5 8.5 0 1 0 8.5-8.5H9" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M32.5 3.2c2.6 3.3 4 5.6 4 7.4a4 4 0 0 1-8 0c0-1.8 1.4-4.1 4-7.4z" fill="var(--cr-ac)"/></svg><span class="crt">جميع الحقوق محفوظة للمصمم والمطور</span><span class="crn">م/ أسامه حسن بدري</span><a class="crp" href="tel:01145060007" dir="ltr"><i>&gt;</i>01145060007</a></div></div>
   </aside>
   <div class="main">
@@ -10034,7 +10036,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.01-1832';
+const APP_VER='2026.12.01-1845';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -10062,6 +10064,23 @@ const CAN_SW=()=>'serviceWorker' in navigator&&(location.protocol==='https:'||lo
 let INSTALL_EVT=null,SWREG=null,UPD_READY=false;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL_EVT=e;instUI()});
 window.addEventListener('appinstalled',()=>{INSTALL_EVT=null;instUI();toast('✓ تم تثبيت المنظومة كتطبيق على هذا الجهاز')});
+/* ---------- تحميل برنامج الكمبيوتر وتطبيق أندرويد (من الدومين · بيانات الإصدار من dl/*.json) ---------- */
+const DLB='https://wells.osama-badry.com/';
+async function dlInfo(k){try{const r=await fetch('dl/'+k+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(_){}try{const r=await fetch(DLB+'dl/'+k+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)return await r.json()}catch(_){}return null}
+const dlMB=b=>b?(b/1048576).toFixed(1)+' MB':'';
+async function dlQR(url){try{if(!window.qrcode)await ldJs('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js');const q=qrcode(0,'M');q.addData(url);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(_){return ''}}
+async function dlModal(){const m=$('#modal');m.hidden=false;m.style.zIndex='95';const mo=new MutationObserver(()=>{if(m.hidden){m.style.zIndex='';mo.disconnect()}});mo.observe(m,{attributes:true,attributeFilter:['hidden']});
+ const card=(ic,t,sub,body)=>`<div class="dlc"><div class="dlh"><span class="dli">${ic}</span><div><b>${t}</b><small>${sub}</small></div></div>${body}</div>`;
+ m.innerHTML=`<div class="mbox dlbox" role="dialog" aria-label="تحميل البرامج"><div class="mhd"><h3>📥 تحميل برامج المنظومة</h3><button class="ibtn" data-mclose aria-label="إغلاق"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="mbd"><div class="satld"><i></i>جارٍ قراءة آخر إصدار…</div></div></div>`;
+ const [w,a]=await Promise.all([dlInfo('win'),dlInfo('android')]);const bd=m.querySelector('.mbd');if(!bd)return;
+ const wu=(w&&w.url)||DLB+'WellsKharga-Setup.exe',au=(a&&a.url)||DLB+'WellsKharga.apk';const qr=await dlQR(au);
+ const meta=o=>o?`<div class="dlm"><span>الإصدار <b dir="ltr">${esc(o.v)}</b></span><span>${dlMB(o.size)}</span><span>${o.date?fD(o.date):''}</span></div>`:'';
+ bd.innerHTML=`<div class="dlg">${card('🖥️','برنامج الكمبيوتر',(w&&w.os)||'Windows 10 / 11',`${meta(w)}<a class="btn pri dlbtn" href="${esc(wu)}?v=${esc((w&&w.v)||'')}" download>⬇ تحميل البرنامج لويندوز</a>
+  <ul class="dll"><li>ملف واحد: افتحه مرة ويثبّت نفسه من غير صلاحيات مدير</li><li>أيقونة على سطح المكتب وقائمة ابدأ</li><li><b>بيتحدث تلقائياً</b>: المنظومة والبرنامج نفسه عند كل فتح</li><li>يفتح على <bdi dir="ltr">wells.osama-badry.com</bdi> · أول مرة تسجيل دخول وتفعيل الجهاز</li></ul>
+  <small class="muted">لو ظهرت رسالة Windows SmartScreen: «مزيد من المعلومات» ← «تشغيل على أي حال».</small>`)}
+ ${card('📱','تطبيق أندرويد',(a&&a.os)||'Android 7 أو أحدث',`${meta(a)}<a class="btn pri dlbtn" href="${esc(au)}?v=${esc((a&&a.v)||'')}" download>⬇ تحميل التطبيق (APK)</a>
+  <div class="dlq">${qr?`<div class="dlqr">${qr}</div>`:''}<ul class="dll"><li>امسح الكود بكاميرا الموبايل للتحميل مباشرة</li><li>أول مرة: اسمح بالتثبيت من هذا المصدر</li><li><b>بيتحدث تلقائياً</b>: كل التحديثات بتوصل جوه التطبيق من غير تحميل جديد</li><li>بصمة الدخول والإشعارات والكاميرا والموقع</li></ul></div>`)}</div>
+ <div class="dlf"><span>iPhone: من Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية»</span><span>رابط صفحة التحميل للمشاركة: <bdi dir="ltr">${DLB}download.html</bdi></span></div>`}
 function instUI(){document.querySelectorAll('[data-install]').forEach(b=>b.hidden=IS_APP()||!CAN_SW()||!(INSTALL_EVT||isIOS()))}
 async function doInstall(){if(INSTALL_EVT){INSTALL_EVT.prompt();try{await INSTALL_EVT.userChoice}catch(_){}INSTALL_EVT=null;instUI();return}
  const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="mbox" role="dialog" aria-label="تثبيت التطبيق"><div class="mhd"><h3>تثبيت المنظومة على ${isIOS()?'iPhone':'هذا الجهاز'}</h3><button class="ibtn" data-mclose aria-label="إغلاق"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="mbd">${isIOS()?'<ol class="clean"><li>اضغط زر <b>المشاركة</b> أسفل Safari.</li><li>اختر <b>إضافة إلى الشاشة الرئيسية</b>.</li><li>اضغط <b>إضافة</b>، وستظهر أيقونة المنظومة على الشاشة الرئيسية.</li></ol>':'<ol class="clean"><li>من قائمة المتصفح (⋮ أو ⋯) اختر <b>تثبيت التطبيق</b> أو <b>Install app</b>.</li><li>في Edge على ويندوز: ⋯ ← التطبيقات ← تثبيت هذا الموقع كتطبيق.</li></ol>'}</div></div>`}
@@ -10998,6 +11017,7 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-wabx]')){$('#wabar').hidden=true;return}
   if(t.closest('[data-appupd]')){applyUpdate();return}
   if(t.closest('[data-install]')){doInstall();return}
+  if(t.closest('[data-dl]')){dlModal();return}
   if(t.closest('[data-appchk]')){checkUpdate(true);return}
   if(t.closest('[data-clconn]')){SCO=false;clNeedLogin();return}
   if(!t.closest('.gsw')&&$('#gres'))$('#gres').hidden=true;

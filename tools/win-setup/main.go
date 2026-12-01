@@ -7,11 +7,17 @@ package main
 
 import (
 	_ "embed"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -21,8 +27,9 @@ import (
 
 const (
 	appName = "منظومة تراخيص الآبار بالخارجة"
-	appURL  = "https://osama-badry.github.io/Groundwater.khg/"
-	appVer  = "1.3.0"
+	appURL  = "https://wells.osama-badry.com/"
+	appVer  = "1.4.0"
+	verURL  = "https://wells.osama-badry.com/dl/win.json"
 	regKey  = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\WellsKharga`
 	sig     = "جميع الحقوق محفوظة للمصمم والمطور - م/ أسامه حسن بدري - 01145060007"
 	exeName = "WellsKharga.exe"
@@ -357,7 +364,7 @@ func install() {
 		} else if !start {
 			where = "• أيقونة على سطح المكتب"
 		}
-		msg("✓ تم تثبيت "+appName+"\n\n"+where+"\n• التحديثات تصل تلقائياً عند فتح البرنامج\n• يعمل بدون إنترنت بعد أول دخول\n\n"+sig, 0x40)
+		msg("✓ تم تثبيت "+appName+"\n\n"+where+"\n• المنظومة والبرنامج نفسه بيتحدثوا تلقائياً عند الفتح\n• يعمل بدون إنترنت بعد أول دخول\n\n"+sig, 0x40)
 	} else {
 		msg("✓ تم تثبيت البرنامج، لكن تعذر إنشاء الاختصارات تلقائياً.\nيمكنك تشغيله من:\n"+dst+"\n\n"+sig, 0x40)
 	}
@@ -417,6 +424,76 @@ func launch() {
 	}
 }
 
+// تحديث تلقائي للبرنامج نفسه: يقرأ dl/win.json من الدومين، ولو فيه إصدار أحدث ينزّله ويتأكد من بصمته SHA-256 ويستبدل نفسه (النسخة القديمة تتمسح في التشغيل اللي بعده)
+func newer(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < 3; i++ {
+		x, y := 0, 0
+		if i < len(pa) {
+			x, _ = strconv.Atoi(pa[i])
+		}
+		if i < len(pb) {
+			y, _ = strconv.Atoi(pb[i])
+		}
+		if x != y {
+			return x > y
+		}
+	}
+	return false
+}
+
+func selfUpdate(dst string) {
+	cl := &http.Client{Timeout: 90 * time.Second}
+	r, err := cl.Get(verURL + "?t=" + strconv.FormatInt(time.Now().Unix(), 10))
+	if err != nil {
+		logf("update check: " + err.Error())
+		return
+	}
+	var j struct {
+		V   string `json:"v"`
+		URL string `json:"url"`
+		SHA string `json:"sha256"`
+	}
+	err = json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&j)
+	r.Body.Close()
+	if err != nil || j.V == "" || j.URL == "" || len(j.SHA) != 64 || !newer(j.V, appVer) {
+		return
+	}
+	if !strings.HasPrefix(j.URL, "https://wells.osama-badry.com/") {
+		return
+	}
+	g, err := cl.Get(j.URL + "?v=" + j.V)
+	if err != nil || g.StatusCode != 200 {
+		logf("update download failed")
+		return
+	}
+	defer g.Body.Close()
+	tmp := dst + ".new"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return
+	}
+	h := sha256.New()
+	_, err = io.Copy(io.MultiWriter(f, h), io.LimitReader(g.Body, 64<<20))
+	f.Close()
+	if err != nil || !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), j.SHA) {
+		os.Remove(tmp)
+		logf("update hash mismatch")
+		return
+	}
+	os.Remove(dst + ".old")
+	if err := os.Rename(dst, dst+".old"); err != nil {
+		os.Remove(tmp)
+		return
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Rename(dst+".old", dst)
+		return
+	}
+	regSet("DisplayVersion", "REG_SZ", j.V)
+	logf("updated " + appVer + " -> " + j.V)
+}
+
 func main() {
 	for _, a := range os.Args[1:] {
 		switch a {
@@ -463,4 +540,7 @@ func main() {
 		}
 	}
 	launch()
+	if same {
+		selfUpdate(dst)
+	}
 }

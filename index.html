@@ -6360,6 +6360,7 @@ function satAgeHTML(S){const A=S&&S.age;if(!A||!A.g||!A.g.length)return '';const
  const rows=big.map(g=>`<tr><td>${sm(g.m)}</td><td class="num">${g.f.toLocaleString('en-US')}</td><td class="num">${g.t?g.t.toLocaleString('en-US'):'—'}</td><td>${g.m==='old'?'أكثر من '+ageT(mDiff(A.start,end)):ageT(Math.max(0,mDiff(g.m,end)))}</td></tr>`).join('');
  return `<div class="satage"><b>🌱 تاريخ بدء الزراعة الحالية وعمرها (لكل بكسل 10 م)</b>
   <table class="sattbl"><thead><tr><th>بدأت الزراعة في</th><th>فدان</th><th>منها أشجار/نخيل</th><th>العمر حتى ${satMn(end).replace(/ · .*/,'')}</th></tr></thead><tbody>${rows}</tbody></table>
+  ${(()=>{const on=A.g.filter(g=>g.m!=='old').map(g=>g.m).sort()[0];const L=+S.land||0;if(!on||!S.months)return '';const pr=S.months.filter(x=>x.m<on&&x.f!=null&&x.f>=Math.max(0.05,L*0.03));if(!pr.length)return '';const pk=pr.reduce((a,b)=>b.f>a.f?b:a);return `<div class="note" style="margin:6px 0">ℹ️ الجدول ده للزراعة <b>الموجودة دلوقتي</b> بس. قبلها كان فيه زراعة انتهت: أول شهر فيه زراعة في الفترة <b>${satMn(pr[0]).replace(/ · .*/,'')}</b>، وأقصى مساحة ليها <b>${pk.f} فدان</b> في ${satMn(pk).replace(/ · .*/,'')}. تقرير المساحات بيبدأ من أول شهر فيه زراعة حتى لو انتهت بعد كده، فده سبب إن تاريخ بداية المطالبة أقدم من تاريخ بداية الزراعة الحالية.</div>`})()}
   <small class="muted">المنزرع حالياً ${A.cur} فدان${A.tr?' · أشجار/نخيل/بساتين '+A.tr+' فدان'+(A.trMed?' · العمر الوسيط للأشجار '+ageT(Math.max(0,mDiff(A.trMed,end)))+' (زُرعت حوالي '+satMn(A.trMed).replace(/ · .*/,'')+')':'')+(A.trOld?' · منها أشجار أقدم من الأرشيف':''):''}${A.bf?' · استُكمل '+A.bf+' فدان·شهر لبساتين ثبتت لاحقاً وكانت مروية قبلها':''}${A.orch?' · 🌳 بستان مؤكد من صورة عالية الدقة بتاريخ '+fD(A.orch.d)+(A.orch.by?' ('+esc(A.orch.by)+')':'')+': البكسلات المروية من الشهر ده حُسبت بستان':''}. تاريخ البدء = أول شهر في سلسلة الري/الزراعة المتصلة الحالية لكل بكسل (دقة شهر · Sentinel-2 كل 5 أيام).</small></div>`}
 /* تشغيل سنوات Sentinel-2 بالتوازي (3 في نفس الوقت) · يقف عن بدء طلبات جديدة فوراً عند انشغال Copernicus */
 function satPre(CH,mk,lim){lim=lim||3;let stop=0,i=0;const D=CH.map(()=>{let a,b;const p=new Promise((x,y)=>{a=x;b=y});p.catch(()=>{});return {p,a,b}});
@@ -10142,7 +10143,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.02-0941';
+const APP_VER='2026.12.02-1009';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

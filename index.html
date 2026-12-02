@@ -5524,9 +5524,9 @@ function agdSvg(a){const ls=(a.ls&&a.ls.years)||[],s2={};(a.s2||[]).forEach(r=>{
  return `<svg viewBox="0 0 ${W} ${H}" class="agdsvg" style="direction:ltr;width:100%;max-width:680px;display:block;margin:auto;height:auto"><line x1="${l}" x2="${W-r}" y1="${H-b}" y2="${H-b}" stroke="#888"/><text x="4" y="${t+8}" font-size="10">${ym.toFixed(1)}</text><text x="4" y="${H-b}" font-size="10">0</text>${bars}${gr}${ticks.join('')}</svg><div class="agdleg"><span><i style="background:#9aa7a6"></i>Landsat 1984–2016 (30 م)</span><span><i style="background:#0e5f66"></i>Sentinel-2 من 2017 (10 م)</span>${gr?'<span><i style="background:#B08A2E"></i>منحنى النمو (أقل خضرة في السنة)</span>':''}</div>`}
 function agdHTML(a){if(!a)return '';const L=a.ls,g=a.grS,rd=a.rdS,s=a.soil||{};
  const card=(t,v,sub)=>`<div class="agdc"><span>${t}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
- const NOW=new Date().getFullYear(),PER=[[0,1984,'قبل 1984 (أقدم من الأرشيف)'],[1984,1989],[1990,1994],[1995,1999],[2000,2004],[2005,2009],[2010,2016]];let cum=0;
+ const NOW=new Date().getFullYear(),Y0=L&&L.on&&L.on.length?Math.min(...L.on.filter(o=>!o.y.startsWith('≤')).map(o=>+o.y).concat([2016])):2016,PER=[[0,1984,'قبل 1984 (أقدم من الأرشيف)']];for(let y=Y0;y<=2016;y+=5)PER.push([y,Math.min(y+4,2016)]);let cum=0;
  const on=L&&L.on&&L.on.length?PER.map(([a0,b0,lb])=>{const f=L.on.filter(o=>{const old=o.y.startsWith('≤'),y=+o.y.replace('≤','');return a0===0?old:!old&&y>=a0&&y<=b0}).reduce((t,o)=>t+o.f,0);if(f<0.05)return '';cum+=f;
-   return `<tr><td>${lb||a0+' – '+b0}</td><td class="num">${f.toFixed(2)}</td><td class="num">${cum.toFixed(2)}</td><td>${a0===0?'أكثر من '+ageT((NOW-1984)*12):'من '+ageT((NOW-b0)*12)+' إلى '+ageT((NOW-a0)*12)}</td></tr>`}).join(''):'';
+   return `<tr><td>${lb||(a0===b0?a0:a0+' – '+b0)}</td><td class="num">${f.toFixed(2)}</td><td class="num">${cum.toFixed(2)}</td><td>${a0===0?'أكثر من '+ageT((NOW-1984)*12):'من '+ageT((NOW-b0)*12)+' إلى '+ageT((NOW-a0)*12)}</td></tr>`}).join(''):'';
  return `<div class="agd"><b class="agdh">🧬 تحليل العمر المتقدم وخواص التربة</b>
  <div class="agdk">${card('أول زراعة في الأرشيف (Landsat)',L&&L.first?L.first:L?'لا زراعات حتى 2016':'—',L?'أرشيف من 1984 · '+L.scenes+' صورة':'')}${card('مرحلة الأشجار والنخيل',g?g.stage:'—',g&&g.on?(a.gr&&a.gr.length&&g.on===a.gr[0].y?'الخضرة الدائمة موجودة من قبل '+g.on+' (بداية سلسلة Sentinel-2)':'بداية الخضرة الدائمة '+g.on+(g.yrs!=null?' · حوالي '+ageT(g.yrs*12):'')):'')}${card('الهيكل النباتي بالرادار (VH/VV)',rd?rd.lvl:'—',rd?(rd.vh>0?'+':'')+rd.vh+' dB عن الصحراء في '+rd.y+(rd.on?' · ظهر من '+rd.on:''):'')}${card('الاستصلاح / تسوية التربة',s.rec?agdM(s.rec):'لم يُرصد بعد 2017',s.rec?'أول تغير مستمر في التربة عن الصحراء المحيطة':'')}</div>
  ${agdSvg(a)}
@@ -10142,7 +10142,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.02-0938';
+const APP_VER='2026.12.02-0941';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

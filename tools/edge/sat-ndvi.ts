@@ -201,7 +201,7 @@ if(!N.length)return{si:[0],nd:[0],bare:[0],dataMask:[0]};var bare=med(N)<0.2?1:0
       }
       return payload;
     };
-    // 4-أ) المحرك v6 لكل بكسل 10 م (التحليلات الجديدة من 2017): MSAVI≥0.18 و NDVI≥0.22 · أو ري مستمر · أو بستان صغير · أو أرض مروية داكنة (SWIR2)
+    // 4-أ) المحرك v6 لكل بكسل 10 م (التحليلات الجديدة من 2017): MSAVI≥0.18 و NDVI≥0.22 · أو ري مستمر · أو بستان صغير · أو أرض مروية داكنة (SWIR2) · أو زراعة حديثة من أول شهر
     if (Number(b.v) >= 6 && !LS && !L1C && from >= "2017-01-01") {
       const r6 = await runV6(t, ring, segs);
       const p6: Record<string, unknown> = { ok: true, sensor: "sentinel2", coll: "l2a", thr: 0.18, mode: "trees", method: "v6", fair: b.fair === true ? 1 : 0, base: null, months: r6.months, px6: r6.px6, pu: r6.pu };

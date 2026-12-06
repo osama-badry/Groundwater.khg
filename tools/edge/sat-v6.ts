@@ -5,6 +5,7 @@
 //                    أو [ري مستمر: زيادة NDMI عن خط أساس 2017 ≥ 0.08 في الشهر وفي السنة السابقة]
 //                    أو [بستان صغير: NDVI p10 السنة ≥ 0.10 وتذبذب < 0.15 + زيادة NDMI ≥ 0.04 شهرياً وسنوياً]
 //                    أو [أرض مروية داكنة (بساتين بالتنقيط): انخفاض SWIR2 عن 2017 ≥ 0.12 في الشهر و ≥ 0.10 في السنة + زيادة NDMI ≥ 0.02]
+//                    أو [زراعة حديثة من أول شهر: انخفاض SWIR2 ≥ 0.15 + زيادة NDMI ≥ 0.02 في شهرين متتاليين (بداية ري التنقيط قبل ظهور الخضرة)]
 //   + تنعيم الرطوبة 3×3 + حذف البكسل المنعزل · الخرج أكواد لكل بكسل لاستكمال البساتين وحساب عمر الزراعة في التطبيق
 // جميع الحقوق محفوظة للمصمم والمطور - م/ أسامه حسن بدري - 01145060007
 // =====================================================================
@@ -95,8 +96,17 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
   const inn: number[] = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inPoly(x0 + (x + 0.5) * 10, y1 - (y + 0.5) * 10, P)) inn.push(y * W + x);
   const nIn = inn.length;
-  const codes = new Uint8Array(nIn * N); // لكل شهر: bit0 منزرع · bit1 علامة ري (≥0.04) · bit2 بصمة أشجار/بستان · bit3 صورة صالحة
+  const codes = new Uint8Array(nIn * N); // لكل شهر: bit0 منزرع · bit1 علامة ري (≥0.04) · bit2 بصمة أشجار/بستان · bit3 صورة صالحة · bit4 زراعة حديثة
   const months: any[] = [];
+  // زراعة حديثة: أرض بدأ ريّها بالتنقيط (أغمق بوضوح في SWIR2 ورطوبة أعلى) شهرين متتاليين — تتحسب من أول شهر قبل ما الخضرة تبان
+  const CAND: Uint8Array[] = [];
+  for (let k = 0; k < N; k++) {
+    const F = B[k], DM = B[N + k], KM = B[4 * N + k], dm = new Float32Array(W * H), cd = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) dm[i] = DM[i] === 255 ? 0 : (DM[i] - 100) / 100;
+    const sm = box3(dm, W, H);
+    for (let i = 0; i < W * H; i++) if ((F[i] & 4) && KM[i] !== 255 && (KM[i] - 100) / 100 >= 0.15 && sm[i] >= 0.02) cd[i] = 1;
+    CAND.push(cd);
+  }
   for (let k = 0; k < N; k++) {
     const F = B[k], DM = B[N + k], DY = B[2 * N + k], NC = B[3 * N + k], KM = B[4 * N + k], KY = B[5 * N + k];
     const kd = (X: number) => (X === 255 ? -9 : (X - 100) / 100); // انخفاض SWIR2 عن 2017
@@ -108,9 +118,11 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
       const f = F[i]; if (!(f & 4)) continue;
       const G = f & 1, irr = sM[i] >= 0.08 && sY[i] >= 0.08, yo = (f & 2) && sM[i] >= 0.04 && sY[i] >= 0.04;
       const dk = kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10 && sM[i] >= 0.02; // أرض مروية داكنة (بساتين بالتنقيط)
+      const nw = CAND[k][i] && (N === 1 || (k > 0 && CAND[k - 1][i]) || (k < N - 1 && CAND[k + 1][i]));
       if (G || irr || yo || dk) c[i] = dk && !(G || irr || yo) ? 2 : 1;
+      else if (nw) c[i] = 3;
     }
-    let nv = 0, nc = 0, nt = 0, ns = 0;
+    let nv = 0, nc = 0, nt = 0, ns = 0, nn = 0;
     for (let j = 0; j < nIn; j++) {
       const i = inn[j], f = F[i], x = i % W, y = (i / W) | 0;
       const valid = !!(f & 4);
@@ -122,13 +134,14 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
         }
       }
       const weak = valid && (sM[i] >= 0.04 || kd(KM[i]) >= 0.08);
-      const per = cu && (((f & 2) && sY[i] >= 0.04) || (f & 8) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10));
-      codes[j * N + k] = (cu ? 1 : 0) | (weak ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0);
-      if (valid) { nv++; ns += NC[i]; if (cu) { nc++; if (per) nt++; } }
+      const isN = cu && c[i] === 3;
+      const per = cu && (isN || ((f & 2) && sY[i] >= 0.04) || (f & 8) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10));
+      codes[j * N + k] = (cu ? 1 : 0) | (weak || isN ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0) | (isN ? 16 : 0);
+      if (valid) { nv++; ns += NC[i]; if (cu) { nc++; if (per) nt++; if (isN) nn++; } }
     }
     const s = segs[k];
     months.push(nv > 0 && nv / Math.max(1, nIn) > 0.3
-      ? { m: s.m, a: s.a, b: s.b, part: s.part, frac: nc / nv, tree: nt / nv, sea: (nc - nt) / nv, ndvi: null, valid: nv / nIn, px: nIn, nsc: +(ns / nv).toFixed(1) }
+      ? { m: s.m, a: s.a, b: s.b, part: s.part, frac: nc / nv, tree: nt / nv, sea: (nc - nt) / nv, nw: nn / nv, ndvi: null, valid: nv / nIn, px: nIn, nsc: +(ns / nv).toFixed(1) }
       : { m: s.m, a: s.a, b: s.b, part: s.part, frac: null, tree: null, sea: null, ndvi: null, valid: nIn ? nv / nIn : 0, px: nIn });
   }
   let bin = ""; for (let i = 0; i < codes.length; i += 0x8000) bin += String.fromCharCode(...codes.subarray(i, i + 0x8000));

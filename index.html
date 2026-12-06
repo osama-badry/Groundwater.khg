@@ -5615,20 +5615,21 @@ WBK.site={};
   ألواح شمسية: أغمق من تربة المكان (≤ 0.75 من وسيط التربة) ولونها مائل للأزرق (B ≥ R+3) · مساحة 4–800 م² (أول ظهور ≥ 15 م²) · طول ≤ 40 م · عرض ≥ 1.2 م · امتلاء ≥ 0.45
   مأوى/غرفة/سقف: أفتح من التربة (≥ 1.1) ورمادي (تشبع < 0.18) · مساحة 8–900 م² · طول ≤ 35 م · عرض ≥ 2 م · امتلاء ≥ 0.5
  أول ظهور = أول صورة فيها ≥ 15 م² ألواح (≥ 10 م² مأوى) ويتكرر في صورة لاحقة (ثبات المنشأة) · اختبار 6 آبار طاقة شمسية: 5 مطابقة بالعين */
-function wbObj(D,w,h,tg){const n=w*h,Y=new Float32Array(n),PV=new Uint8Array(n),BU=new Uint8Array(n),H=new Uint32Array(256),HA=new Uint32Array(256);let sc=0;
+function wbObj(D,w,h,tg){const n=w*h,Y=new Float32Array(n),PV=new Uint8Array(n),PV2=new Uint8Array(n),BU=new Uint8Array(n),H=new Uint32Array(256),HA=new Uint32Array(256);let sc=0;
  for(let i=0,j=0;i<n;i++,j+=4){const r=D[j],g=D[j+1],b=D[j+2],y=(r+g+b)/3;Y[i]=y;HA[y|0]++;if(r>b+10){H[y|0]++;sc++}}
  const med=(Hh,c)=>{let a=0;for(let k=0;k<256;k++){a+=Hh[k];if(a*2>=c)return k}return 128};const sm=sc>100?med(H,sc):med(HA,n);
- for(let i=0,j=0;i<n;i++,j+=4){const r=D[j],g=D[j+1],b=D[j+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(Y[i]<0.75*sm&&b>=r+3)PV[i]=1;if(Y[i]>1.1*sm&&(mx-mn)/(mx+1e-6)<0.18)BU[i]=1}
+ for(let i=0,j=0;i<n;i++,j+=4){const r=D[j],g=D[j+1],b=D[j+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(Y[i]<0.75*sm){if(b>=r+3)PV[i]=1;else if(Y[i]<0.6*sm&&(g-r)/(g+r+1e-6)<0.16)PV2[i]=1}if(Y[i]>1.1*sm&&(mx-mn)/(mx+1e-6)<0.18)BU[i]=1}
  const dil=A=>{const O=new Uint8Array(n);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;O[i]=A[i]||(x&&A[i-1])||(y&&A[i-w])||(x&&y&&A[i-w-1])?1:0}return O};
  const ero=A=>{const O=new Uint8Array(n);for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x;O[i]=A[i]&&A[i+1]&&A[i+w]&&A[i+w+1]?1:0}return O};
- const comps=(M,amin,amax,lmax,wmin,fmin)=>{const L=new Int32Array(n);let tot=0,id=0;const cx=w/2,cy=h/2;
+ const comps=(M,amin,amax,lmax,wmin,fmin,asp=0,wmax=1e9)=>{const L=new Int32Array(n);let tot=0,id=0;const cx=w/2,cy=h/2;
   for(let s0=0;s0<n;s0++){if(!M[s0]||L[s0])continue;id++;const st=[s0],P=[];L[s0]=id;while(st.length){const q=st.pop();P.push(q);const y=(q/w)|0,x=q%w;for(const t of [x>0?q-1:-1,x<w-1?q+1:-1,y>0?q-w:-1,y<h-1?q+w:-1])if(t>=0&&M[t]&&!L[t]){L[t]=id;st.push(t)}}
    const A=P.length*tg*tg;if(A<amin||A>amax||P.length<4)continue;let mx=0,my=0;for(const q of P){mx+=q%w;my+=(q/w)|0}mx/=P.length;my/=P.length;
    if(Math.hypot(mx-cx,my-cy)*tg>55)continue;let sxx=0,syy=0,sxy=0;for(const q of P){const dx=q%w-mx,dy=((q/w)|0)-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}
    const th=0.5*Math.atan2(2*sxy,sxx-syy),c=Math.cos(th),sn=Math.sin(th);let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const q of P){const dx=q%w-mx,dy=((q/w)|0)-my,u=dx*c+dy*sn,v=-dx*sn+dy*c;if(u<a0)a0=u;if(u>a1)a1=u;if(v<b0)b0=v;if(v>b1)b1=v}
-   const La=(a1-a0+1)*tg,Wa=(b1-b0+1)*tg,Lm=Math.max(La,Wa),Wm=Math.min(La,Wa);if(Lm>lmax||Wm<wmin||A/(La*Wa)<fmin)continue;tot+=A}
+   const La=(a1-a0+1)*tg,Wa=(b1-b0+1)*tg,Lm=Math.max(La,Wa),Wm=Math.min(La,Wa);if(Lm>lmax||Wm<wmin||Wm>wmax||A/(La*Wa)<fmin||Lm/Wm<asp)continue;tot+=A}
   return tot};
- return {pv:+comps(ero(dil(PV)),4,800,40,1.2,0.45).toFixed(1),bu:+comps(dil(ero(BU)),8,900,35,2,0.5).toFixed(1)}}
+ /* ألواح بلون رمادي/زيتوني (صور 2021 وما قبلها بتطلع الألواح داكنة مخضرة مش زرقا — قرار 6/12 بعد صورة 13/06/2021): بتتقبل بس لو شكلها صف ألواح فعلاً: مستطيل مصمت (امتلاء ≥ 0.6) أغمق من التربة بوضوح (≤ 60%)، طوله ≥ 2.5 × عرضه، وعرضه ≤ 9 م، ومساحته ≥ 25 م² */
+ return {pv:+(comps(ero(dil(PV)),4,800,40,1.2,0.45)+comps(ero(dil(PV2)),25,800,60,1.2,0.6,2.5,9)).toFixed(1),bu:+comps(dil(ero(BU)),8,900,35,2,0.5).toFixed(1)}}
 async function wbSite(k,pt){const key=k+'|'+(+pt.la).toFixed(6)+','+(+pt.lo).toFixed(6);if(WBK.site[key])return WBK.site[key];
  const la=+pt.la,lo=+pt.lo,half=80,mla=half/110540,mlo=half/(111320*Math.cos(la*Math.PI/180));
  for(const z of [18,17]){const [x0,y0]=wbXY(la+mla,lo-mlo,z),[x1,y1]=wbXY(la-mla,lo+mlo,z);const w=Math.ceil(x1-x0),h=Math.ceil(y1-y0);
@@ -5661,7 +5662,7 @@ async function dcSiteRun(x,pt,onEach,only){const L=x.wb||[];const R_=new Array(L
  it.forEach(o=>{o.big=o.chg!=null&&o.chg>=Math.max(0.55,cm+0.8*csd)?1:0});
  const first=(key,minA,inc)=>{let mn=null;for(let i=0;i<it.length;i++){const v=it[i][key];if(v==null)continue;if(mn==null){if(v>=minA)return i;mn=v;continue}if(v>=minA&&v-mn>=inc)return i;mn=Math.min(mn,v)}return null};
  const af=(key,thr)=>{for(let i=0;i<it.length;i++){const v=it[i][key];if(v==null||v<thr)continue;const later=it.slice(i+1).map(o=>o[key]).filter(v=>v!=null);if(later.length&&Math.max(...later)<thr)continue;return i}return -1};
- x.wbs={v:3,pt:{la:+(+pt.la).toFixed(6),lo:+(+pt.lo).toFixed(6),c:pt.c?1:0},it,apv:af('apv',15),abu:af('abu',10),at:new Date().toISOString()};return R_}
+ x.wbs={v:4,pt:{la:+(+pt.la).toFixed(6),lo:+(+pt.lo).toFixed(6),c:pt.c?1:0},it,apv:af('apv',15),abu:af('abu',10),at:new Date().toISOString()};return R_}
 
 /* ===== التاريخ المتوقع لحفر البئر (قرار المستخدم 6/12/2026) =====
  1) الدليل المادي عند نقطة البئر: مأوى/غرفة طلمبة أو خزان أو ألواح طاقة شمسية (الألواح لتشغيل الطلمبة → البئر مش بعديها)
@@ -5984,7 +5985,7 @@ async function dcReport(rid){if(!canDchk())return toast('ليس لديك صلا�
  const lm=addDays(todayISO(),-40).slice(0,7);const M=[['2021-09','قبل القانون','سبتمبر 2021'],[lm,'الأحدث',lm]];if(x.start&&!M.some(m=>m[0]===x.start))M.unshift([x.start,'أول ظهور للزراعة',x.start]);else M.unshift(['2019-06','قبل','يونيو 2019']);
  const SF=window.__satFetch||clFetch;const imgs=(window.__satFetch||clActive())&&P?await Promise.all(M.map(async([m,t,d])=>{const [y,mo]=m.split('-').map(Number);const last=new Date(Date.UTC(y,mo,0)).getUTCDate();try{const x=await satCropImg(P,m);if(!x)throw 0;return [t,d,x.u,x]}catch(_){return [t,d,null]}})):[];
  const wbP=tool?(x.buf?null:x.PP):(r.poly&&r.poly.length>=3?P:null);const wbL=(()=>{const L=x.wb||[];if(L.length<=4)return L;const c=ZONE_CUT.slice(0,10),D=w=>w.sd||w.rd;let b=-1,a=-1;L.forEach((w,i)=>{if(D(w)<c)b=i;else if(a<0)a=i});return [...new Set([0,b,a,L.length-1].filter(i=>i>=0))].sort((p,q)=>p-q).map(i=>L[i])})();
- const spt=x.wb&&x.wb.length?dcSitePt(wbP||P,pt):null;let chI=[];if(spt){const L=x.wb;if(!x.wbs||!x.wbs.it||x.wbs.it.length!==L.length||Math.abs(x.wbs.pt.la-spt.la)>1e-6)await dcSiteRun(x,spt);
+ const spt=x.wb&&x.wb.length?dcSitePt(wbP||P,pt):null;let chI=[];if(spt){const L=x.wb;if(!x.wbs||(x.wbs.v||0)<4||!x.wbs.it||x.wbs.it.length!==L.length||Math.abs(x.wbs.pt.la-spt.la)>1e-6||Math.abs(x.wbs.pt.lo-spt.lo)>1e-6)await dcSiteRun(x,spt);
   const S=new Set([0,L.length-1]);const ad=i=>{if(i!=null&&i>=0&&i<L.length)S.add(i)};['sh','pv'].forEach(t=>{const f=dcSiteFirst(x,t);if(f&&f.i!=null){ad(f.i);ad(f.i-1)}});(x.wbs.it||[]).forEach((o,i)=>{if(o.big&&S.size<8)ad(i)});for(let k=1;S.size<Math.min(8,L.length)&&k<20;k++)ad(Math.round(k*(L.length-1)/(Math.min(8,L.length)-1||1)));
   chI=[...S].sort((p,q)=>p-q).slice(0,8);await dcSiteRun(x,spt,null,chI);if(!tool)dcSiteSave(String(r.id),x)}const wbi=wbL.length?await Promise.all(wbL.map(async w=>[w,await wbImg(w.k,wbP,pt||(P?{la:P[0][0],lo:P[0][1]}:null)).catch(()=>null)])):[];
  const z=pt?(inZone(pt.la,pt.lo)?'in':'out'):'?';const nz=r?zoneNear(r):(pt?(()=>{const d=zoneEdgeM(pt.la,pt.lo);return d<ZN_NEAR?Math.round(d):0})():0);
@@ -10441,7 +10442,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.06-1700';
+const APP_VER='2026.12.06-1715';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

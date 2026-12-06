@@ -7,6 +7,7 @@
 //                    أو [أرض مروية داكنة (بساتين بالتنقيط): انخفاض SWIR2 عن 2017 ≥ 0.12 في الشهر و ≥ 0.10 في السنة + زيادة NDMI ≥ 0.02]
 //                    أو [زراعة حديثة من أول شهر: انخفاض SWIR2 ≥ 0.15 + زيادة NDMI ≥ 0.02 في شهرين متتاليين (بداية ري التنقيط قبل ظهور الخضرة)]
 //   + تنعيم الرطوبة 3×3 + حذف البكسل المنعزل · الخرج أكواد لكل بكسل لاستكمال البساتين وحساب عمر الزراعة في التطبيق
+//   bit5 = منزرع بإشارة رطوبة/SWIR2 بدون غطاء نباتي مؤكد — التطبيق بيحسبه زرع بس لو اتأكد بنبات خلال 12 شهر أو استمر 6 شهور (التراب المبلول مش زرع)
 // جميع الحقوق محفوظة للمصمم والمطور - م/ أسامه حسن بدري - 01145060007
 // =====================================================================
 import proj4 from "npm:proj4@2.11.0";
@@ -96,7 +97,7 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
   const inn: number[] = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inPoly(x0 + (x + 0.5) * 10, y1 - (y + 0.5) * 10, P)) inn.push(y * W + x);
   const nIn = inn.length;
-  const codes = new Uint8Array(nIn * N); // لكل شهر: bit0 منزرع · bit1 علامة ري (≥0.04) · bit2 بصمة أشجار/بستان · bit3 صورة صالحة · bit4 زراعة حديثة
+  const codes = new Uint8Array(nIn * N); // لكل شهر: bit0 منزرع · bit1 علامة ري (≥0.04) · bit2 بصمة أشجار/بستان · bit3 صورة صالحة · bit4 زراعة حديثة · bit5 بدون غطاء نباتي مؤكد (تراب مبلول/مروي)
   const months: any[] = [];
   // زراعة حديثة: أرض بدأ ريّها بالتنقيط (أغمق بوضوح في SWIR2 ورطوبة أعلى) شهرين متتاليين — تتحسب من أول شهر قبل ما الخضرة تبان
   const CAND: Uint8Array[] = [];
@@ -119,8 +120,8 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
       const G = f & 1, irr = sM[i] >= 0.08 && sY[i] >= 0.08, yo = (f & 2) && sM[i] >= 0.04 && sY[i] >= 0.04;
       const dk = kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10 && sM[i] >= 0.02; // أرض مروية داكنة (بساتين بالتنقيط)
       const nw = CAND[k][i] && (N === 1 || (k > 0 && CAND[k - 1][i]) || (k < N - 1 && CAND[k + 1][i]));
-      if (G || irr || yo || dk) c[i] = dk && !(G || irr || yo) ? 2 : 1;
-      else if (nw) c[i] = 3;
+      // 1 = غطاء نباتي مؤكد · 2 = أرض مروية/داكنة بدون خضرة · 3 = بداية ري حديثة
+      if (G || yo) c[i] = 1; else if (irr || dk) c[i] = 2; else if (nw) c[i] = 3;
     }
     let nv = 0, nc = 0, nt = 0, ns = 0, nn = 0;
     for (let j = 0; j < nIn; j++) {
@@ -136,7 +137,7 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
       const weak = valid && (sM[i] >= 0.04 || kd(KM[i]) >= 0.08);
       const isN = cu && c[i] === 3;
       const per = cu && (isN || ((f & 2) && sY[i] >= 0.04) || (f & 8) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10));
-      codes[j * N + k] = (cu ? 1 : 0) | (weak || isN ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0) | (isN ? 16 : 0);
+      codes[j * N + k] = (cu ? 1 : 0) | (weak || isN ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0) | (isN ? 16 : 0) | (cu && c[i] !== 1 ? 32 : 0);
       if (valid) { nv++; ns += NC[i]; if (cu) { nc++; if (per) nt++; if (isN) nn++; } }
     }
     const s = segs[k];

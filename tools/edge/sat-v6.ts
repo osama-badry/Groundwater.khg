@@ -4,6 +4,7 @@
 //   منزرع في الشهر = [MSAVI ≥ 0.18 و NDVI ≥ 0.22 (وسيط الشهر)]
 //                    أو [ري مستمر: زيادة NDMI عن خط أساس 2017 ≥ 0.08 في الشهر وفي السنة السابقة]
 //                    أو [بستان صغير: NDVI p10 السنة ≥ 0.10 وتذبذب < 0.15 + زيادة NDMI ≥ 0.04 شهرياً وسنوياً]
+//                    أو [أرض مروية داكنة (بساتين بالتنقيط): انخفاض SWIR2 عن 2017 ≥ 0.12 في الشهر و ≥ 0.10 في السنة + زيادة NDMI ≥ 0.02]
 //   + تنعيم الرطوبة 3×3 + حذف البكسل المنعزل · الخرج أكواد لكل بكسل لاستكمال البساتين وحساب عمر الزراعة في التطبيق
 // جميع الحقوق محفوظة للمصمم والمطور - م/ أسامه حسن بدري - 01145060007
 // =====================================================================
@@ -18,23 +19,23 @@ const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 const ES = (R: number[][]) => `//VERSION=3
 var R=${JSON.stringify(R)},N=R.length,DAY=864e5,M5=5*DAY,YR=365*DAY;
-function setup(){var B=["B04","B08","B8A","B11","SCL","dataMask"];return{input:[{datasource:"b",bands:B},{datasource:"c",bands:B}],output:{bands:4*N,sampleType:"UINT8"},mosaicking:"ORBIT"}}
+function setup(){var B=["B04","B08","B8A","B11","B12","SCL","dataMask"];return{input:[{datasource:"b",bands:B},{datasource:"c",bands:B}],output:{bands:6*N,sampleType:"UINT8"},mosaicking:"ORBIT"}}
 function bad(s){var c=s.SCL;return !s.dataMask||c==0||c==1||c==3||c==8||c==9||c==10||c==11}
 function med(a){if(!a.length)return NaN;a.sort(function(x,y){return x-y});var m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2}
 function pct(a,p){if(!a.length)return NaN;a.sort(function(x,y){return x-y});return a[Math.min(a.length-1,Math.max(0,Math.round(p*(a.length-1))))]}
 function q(d){return isFinite(d)?Math.max(0,Math.min(200,Math.round(d*100+100))):255}
 function orb(SC,k){var o=SC&&SC[k];if(!o)return [];return o.orbits||(o.scenes&&(o.scenes.orbits||o.scenes.tiles))||o.tiles||[]}
-function evaluatePixel(S,SC){var Sb=S.b||[],Sc=S.c||[],Oc=orb(SC,"c"),nb=[],i,k;
- for(i=0;i<Sb.length;i++){var s=Sb[i];if(bad(s))continue;nb.push((s.B8A-s.B11)/(s.B8A+s.B11+1e-6))}
- var base=med(nb),T=[],NV=[],MS=[],NM=[];
+function evaluatePixel(S,SC){var Sb=S.b||[],Sc=S.c||[],Oc=orb(SC,"c"),nb=[],bb2=[],i,k;
+ for(i=0;i<Sb.length;i++){var s=Sb[i];if(bad(s))continue;nb.push((s.B8A-s.B11)/(s.B8A+s.B11+1e-6));bb2.push(s.B12)}
+ var base=med(nb),b2b=med(bb2),T=[],NV=[],MS=[],NM=[],SW=[];
  for(i=0;i<Sc.length;i++){var s=Sc[i];if(bad(s))continue;var o=Oc[i]||{};var t=Date.parse(o.dateFrom||o.date||"");if(!(t>0))continue;
-  var q2=2*s.B08+1;T.push(t);NV.push((s.B08-s.B04)/(s.B08+s.B04+1e-6));MS.push((q2-Math.sqrt(Math.max(0,q2*q2-8*(s.B08-s.B04))))/2);NM.push((s.B8A-s.B11)/(s.B8A+s.B11+1e-6))}
- var out=new Array(4*N);
- for(k=0;k<N;k++){var a=R[k][0],e=R[k][1],mn=[],mm=[],mw=[],yn=[],yw=[];
-  for(i=0;i<T.length;i++){var t=T[i];if(t>=a-M5&&t<=e+M5){mn.push(NV[i]);mm.push(MS[i]);mw.push(NM[i])}if(t>e-YR&&t<=e){yn.push(NV[i]);yw.push(NM[i])}}
+  var q2=2*s.B08+1;T.push(t);NV.push((s.B08-s.B04)/(s.B08+s.B04+1e-6));MS.push((q2-Math.sqrt(Math.max(0,q2*q2-8*(s.B08-s.B04))))/2);NM.push((s.B8A-s.B11)/(s.B8A+s.B11+1e-6));SW.push(s.B12)}
+ var out=new Array(6*N);
+ for(k=0;k<N;k++){var a=R[k][0],e=R[k][1],mn=[],mm=[],mw=[],yn=[],yw=[],ms2=[],ys2=[];
+  for(i=0;i<T.length;i++){var t=T[i];if(t>=a-M5&&t<=e+M5){mn.push(NV[i]);mm.push(MS[i]);mw.push(NM[i]);ms2.push(SW[i])}if(t>e-YR&&t<=e){yn.push(NV[i]);yw.push(NM[i]);ys2.push(SW[i])}}
   var v=mn.length>0,G=v&&med(mm)>=0.18&&med(mn)>=0.22;var p10=pct(yn.slice(),0.10),p95=pct(yn.slice(),0.95);
   var yb=isFinite(p10)&&p10>=0.10&&(p95-p10)<0.15,per=isFinite(p10)&&p10>=0.20;
-  out[k]=(G?1:0)|(yb?2:0)|(v?4:0)|(per?8:0)|128;out[N+k]=v?q(med(mw)-base):255;out[2*N+k]=yw.length?q(med(yw)-base):255;out[3*N+k]=Math.min(254,mn.length)}
+  out[k]=(G?1:0)|(yb?2:0)|(v?4:0)|(per?8:0)|128;out[N+k]=v?q(med(mw)-base):255;out[2*N+k]=yw.length?q(med(yw)-base):255;out[3*N+k]=Math.min(254,mn.length);out[4*N+k]=v?q(b2b-med(ms2)):255;out[5*N+k]=ys2.length?q(b2b-med(ys2)):255}
  return out}`;
 
 function inPoly(x: number, y: number, P: number[][]) {
@@ -88,7 +89,7 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
   const tif = await fromArrayBuffer(await r.arrayBuffer());
   const img = await tif.getImage();
   const B = (await img.readRasters({ interleave: false })) as unknown as Uint8Array[];
-  if (!B || B.length < 4 * N) throw new Error("bad_raster");
+  if (!B || B.length < 6 * N) throw new Error("bad_raster");
   const W = img.getWidth(), H = img.getHeight();
   // البكسلات داخل حدود الأرض (مركز البكسل)
   const inn: number[] = [];
@@ -97,7 +98,8 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
   const codes = new Uint8Array(nIn * N); // لكل شهر: bit0 منزرع · bit1 علامة ري (≥0.04) · bit2 بصمة أشجار/بستان · bit3 صورة صالحة
   const months: any[] = [];
   for (let k = 0; k < N; k++) {
-    const F = B[k], DM = B[N + k], DY = B[2 * N + k], NC = B[3 * N + k];
+    const F = B[k], DM = B[N + k], DY = B[2 * N + k], NC = B[3 * N + k], KM = B[4 * N + k], KY = B[5 * N + k];
+    const kd = (X: number) => (X === 255 ? -9 : (X - 100) / 100); // انخفاض SWIR2 عن 2017
     const dm = new Float32Array(W * H), dy = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) { dm[i] = DM[i] === 255 ? 0 : (DM[i] - 100) / 100; dy[i] = DY[i] === 255 ? 0 : (DY[i] - 100) / 100; }
     const sM = box3(dm, W, H), sY = box3(dy, W, H);
@@ -105,7 +107,8 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
     for (let i = 0; i < W * H; i++) {
       const f = F[i]; if (!(f & 4)) continue;
       const G = f & 1, irr = sM[i] >= 0.08 && sY[i] >= 0.08, yo = (f & 2) && sM[i] >= 0.04 && sY[i] >= 0.04;
-      if (G || irr || yo) c[i] = 1;
+      const dk = kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10 && sM[i] >= 0.02; // أرض مروية داكنة (بساتين بالتنقيط)
+      if (G || irr || yo || dk) c[i] = dk && !(G || irr || yo) ? 2 : 1;
     }
     let nv = 0, nc = 0, nt = 0, ns = 0;
     for (let j = 0; j < nIn; j++) {
@@ -118,8 +121,8 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
           if (xx >= 0 && yy >= 0 && xx < W && yy < H && c[yy * W + xx]) { cu = 1; break; }
         }
       }
-      const weak = valid && sM[i] >= 0.04;
-      const per = cu && (((f & 2) && sY[i] >= 0.04) || (f & 8));
+      const weak = valid && (sM[i] >= 0.04 || kd(KM[i]) >= 0.08);
+      const per = cu && (((f & 2) && sY[i] >= 0.04) || (f & 8) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10));
       codes[j * N + k] = (cu ? 1 : 0) | (weak ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0);
       if (valid) { nv++; ns += NC[i]; if (cu) { nc++; if (per) nt++; } }
     }

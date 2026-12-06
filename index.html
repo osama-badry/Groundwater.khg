@@ -5615,21 +5615,22 @@ WBK.site={};
   ألواح شمسية: أغمق من تربة المكان (≤ 0.75 من وسيط التربة) ولونها مائل للأزرق (B ≥ R+3) · مساحة 4–800 م² (أول ظهور ≥ 15 م²) · طول ≤ 40 م · عرض ≥ 1.2 م · امتلاء ≥ 0.45
   مأوى/غرفة/سقف: أفتح من التربة (≥ 1.1) ورمادي (تشبع < 0.18) · مساحة 8–900 م² · طول ≤ 35 م · عرض ≥ 2 م · امتلاء ≥ 0.5
  أول ظهور = أول صورة فيها ≥ 15 م² ألواح (≥ 10 م² مأوى) ويتكرر في صورة لاحقة (ثبات المنشأة) · اختبار 6 آبار طاقة شمسية: 5 مطابقة بالعين */
-function wbObj(D,w,h,tg){const n=w*h,Y=new Float32Array(n),PV=new Uint8Array(n),PV2=new Uint8Array(n),BU=new Uint8Array(n),H=new Uint32Array(256),HA=new Uint32Array(256);let sc=0;
+function wbObj(D,w,h,tg){const n=w*h,Y=new Float32Array(n),PV=new Uint8Array(n),PV2=new Uint8Array(n),BU2=new Uint8Array(n),BU=new Uint8Array(n),H=new Uint32Array(256),HA=new Uint32Array(256);let sc=0;
  for(let i=0,j=0;i<n;i++,j+=4){const r=D[j],g=D[j+1],b=D[j+2],y=(r+g+b)/3;Y[i]=y;HA[y|0]++;if(r>b+10){H[y|0]++;sc++}}
  const med=(Hh,c)=>{let a=0;for(let k=0;k<256;k++){a+=Hh[k];if(a*2>=c)return k}return 128};const sm=sc>100?med(H,sc):med(HA,n);
- for(let i=0,j=0;i<n;i++,j+=4){const r=D[j],g=D[j+1],b=D[j+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(Y[i]<0.75*sm){if(b>=r+3)PV[i]=1;else if(Y[i]<0.6*sm&&(g-r)/(g+r+1e-6)<0.16)PV2[i]=1}if(Y[i]>1.1*sm&&(mx-mn)/(mx+1e-6)<0.18)BU[i]=1}
+ for(let i=0,j=0;i<n;i++,j+=4){const r=D[j],g=D[j+1],b=D[j+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(Y[i]<0.75*sm){if(b>=r+3)PV[i]=1;else if(Y[i]<0.6*sm&&(g-r)/(g+r+1e-6)<0.16)PV2[i]=1}const sat=(mx-mn)/(mx+1e-6);if(Y[i]>1.1*sm&&sat<0.18)BU[i]=1;else if(Y[i]>=0.8*sm&&sat<0.1)BU2[i]=1}
  const dil=A=>{const O=new Uint8Array(n);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;O[i]=A[i]||(x&&A[i-1])||(y&&A[i-w])||(x&&y&&A[i-w-1])?1:0}return O};
  const ero=A=>{const O=new Uint8Array(n);for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){const i=y*w+x;O[i]=A[i]&&A[i+1]&&A[i+w]&&A[i+w+1]?1:0}return O};
- const comps=(M,amin,amax,lmax,wmin,fmin,asp=0,wmax=1e9)=>{const L=new Int32Array(n);let tot=0,id=0;const cx=w/2,cy=h/2;
+ const comps=(M,amin,amax,lmax,wmin,fmin,asp=0,wmax=1e9,aspMax=1e9,sdMax=1e9)=>{const L=new Int32Array(n);let tot=0,id=0;const cx=w/2,cy=h/2;
   for(let s0=0;s0<n;s0++){if(!M[s0]||L[s0])continue;id++;const st=[s0],P=[];L[s0]=id;while(st.length){const q=st.pop();P.push(q);const y=(q/w)|0,x=q%w;for(const t of [x>0?q-1:-1,x<w-1?q+1:-1,y>0?q-w:-1,y<h-1?q+w:-1])if(t>=0&&M[t]&&!L[t]){L[t]=id;st.push(t)}}
    const A=P.length*tg*tg;if(A<amin||A>amax||P.length<4)continue;let mx=0,my=0;for(const q of P){mx+=q%w;my+=(q/w)|0}mx/=P.length;my/=P.length;
    if(Math.hypot(mx-cx,my-cy)*tg>55)continue;let sxx=0,syy=0,sxy=0;for(const q of P){const dx=q%w-mx,dy=((q/w)|0)-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}
    const th=0.5*Math.atan2(2*sxy,sxx-syy),c=Math.cos(th),sn=Math.sin(th);let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const q of P){const dx=q%w-mx,dy=((q/w)|0)-my,u=dx*c+dy*sn,v=-dx*sn+dy*c;if(u<a0)a0=u;if(u>a1)a1=u;if(v<b0)b0=v;if(v>b1)b1=v}
-   const La=(a1-a0+1)*tg,Wa=(b1-b0+1)*tg,Lm=Math.max(La,Wa),Wm=Math.min(La,Wa);if(Lm>lmax||Wm<wmin||Wm>wmax||A/(La*Wa)<fmin||Lm/Wm<asp)continue;tot+=A}
+   const La=(a1-a0+1)*tg,Wa=(b1-b0+1)*tg,Lm=Math.max(La,Wa),Wm=Math.min(La,Wa);if(Lm>lmax||Wm<wmin||Wm>wmax||A/(La*Wa)<fmin||Lm/Wm<asp||Lm/Wm>aspMax)continue;if(sdMax<1e9){let s1=0,s2=0;for(const q of P){s1+=Y[q];s2+=Y[q]*Y[q]}const mu=s1/P.length;if(Math.sqrt(Math.max(0,s2/P.length-mu*mu))>sdMax)continue}tot+=A}
   return tot};
- /* ألواح بلون رمادي/زيتوني (صور 2021 وما قبلها بتطلع الألواح داكنة مخضرة مش زرقا — قرار 6/12 بعد صورة 13/06/2021): بتتقبل بس لو شكلها صف ألواح فعلاً: مستطيل مصمت (امتلاء ≥ 0.6) أغمق من التربة بوضوح (≤ 60%)، طوله ≥ 2.5 × عرضه، وعرضه ≤ 9 م، ومساحته ≥ 25 م² */
- return {pv:+(comps(ero(dil(PV)),4,800,40,1.2,0.45)+comps(ero(dil(PV2)),25,800,60,1.2,0.6,2.5,9)).toFixed(1),bu:+comps(dil(ero(BU)),8,900,35,2,0.5).toFixed(1)}}
+ /* ألواح بلون رمادي/زيتوني (صور 2021 وما قبلها بتطلع الألواح داكنة مخضرة مش زرقا — قرار 6/12 بعد صورة 13/06/2021): بتتقبل بس لو شكلها صف ألواح فعلاً: مستطيل مصمت (امتلاء ≥ 0.6) أغمق من التربة بوضوح (≤ 60%)، طوله ≥ 5 × عرضه، وعرضه ≤ 6 م، ومساحته ≥ 25 م²، ولونه متجانس (انحراف الإضاءة ≤ 8) — ده بيفرّقه عن صفوف الزرع الداكنة والمصدات */
+ return {pv:+(comps(ero(dil(PV)),4,800,40,1.2,0.45)+comps(ero(dil(PV2)),25,800,60,1.2,0.6,5,6,1e9,8)).toFixed(1),/* بئر بالكهرباء = مأوى/غرفة طلمبة بس من غير ألواح (6/12): سقف خرساني رمادي بلون التربة تقريباً بس من غير تشبع لوني — بيتقبل لو مستطيل مصمت مضغوط (طول ≤ 3 × عرض، امتلاء ≥ 0.6) ومساحته 8–200 م² */
+ bu:+(comps(dil(ero(BU)),8,900,35,2,0.5)+comps(dil(ero(BU2)),8,200,25,2,0.6,0,1e9,3)).toFixed(1)}}
 async function wbSite(k,pt){const key=k+'|'+(+pt.la).toFixed(6)+','+(+pt.lo).toFixed(6);if(WBK.site[key])return WBK.site[key];
  const la=+pt.la,lo=+pt.lo,half=80,mla=half/110540,mlo=half/(111320*Math.cos(la*Math.PI/180));
  for(const z of [18,17]){const [x0,y0]=wbXY(la+mla,lo-mlo,z),[x1,y1]=wbXY(la-mla,lo+mlo,z);const w=Math.ceil(x1-x0),h=Math.ceil(y1-y0);
@@ -5689,7 +5690,7 @@ function dcWellHTML(x,pr,Sx){const W=dcWellDates(x,Sx);if(!W||!(x.wb&&x.wb.lengt
  return `<div class="dcwell ${pr?'pr':''}"><h4 class="dch4">📍 التاريخ المتوقع لحفر البئر</h4><div class="dcwm ${cls}"><b dir="ltr">${main}</b>${law}<em>${sub}</em></div>
  <div class="dcw3"><div><span>1) وجود البئر (دليل مادي)</span><b dir="ltr">${f&&f.d?(f.since?'≤ ':'')+dcDMY(f.d):'—'}</b></div><div><span>2) بداية الزراعة (من حساب المساحات المنزرعة)</span><b dir="ltr">${dcMY(W.crop)}</b><small>${W.cropSrc==='sat'?'أول شهر مساحته المنزرعة ≥ 3% من الأرض':W.cropSrc==='dc'?'من فحص تاريخ الحفر':'احسب المساحات المنزرعة'}</small></div><div><span>3) استجابة الأرض للري (من نفس الحساب)</span><b dir="ltr">${dcMY(W.ir)}</b><small>${W.irSrc==='sat'?'أول شهر أرضه مروية (رطوبة / SWIR2 / زراعة حديثة) ≥ 3%':W.irSrc==='dc'?'رطوبة / رادار من الفحص العميق':'احسب المساحات المنزرعة'}</small></div></div>${(()=>{if(!(f&&f.d&&(f.src==='man'||f.src==='auto')&&(W.ir||W.crop)))return '';const ev=[[f.d.slice(0,7),'وجود البئر '+dcDMY(f.d)],[W.ir,'استجابة الري '+dcMY(W.ir)],[W.crop,'بداية الزراعة '+dcMY(W.crop)]].filter(e=>e[0]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);return `<div class="dcwg">🔗 ترتيب التواريخ كما ظهر في الصور: ${ev.map(e=>e[1]).join(' ← ')}${ev[0][1].startsWith('وجود')?'':' · الطريقة بتسجل الترتيب ده زي ما هو من غير ما تفترض إن البئر سبق الزراعة'}</div>`})()}
  ${gapT?`<div class="dcwg">⏱️ ${gapT}</div>`:''}
- <small class="muted">التاريخ من الصور عالية الدقة عند نقطة البئر بس، ومش بيتحسب من النبات (البقعة الغامقة حوالين البئر بتأرخ استجابة الأرض للمية مش الحفر) · التواريخ التلاتة منفصلة · لو مفيش صورة في الفترة بتتكتب الفترة زي ما هي · دقة 0.3–0.6 م بتوضح غرفة الطلمبة والخزان وصفوف الألواح مش عدد الألواح</small></div>`}
+ <small class="muted">التاريخ من الصور عالية الدقة عند نقطة البئر بس: أول ظهور لمأوى/غرفة طلمبة أو خزان أو ألواح طاقة شمسية، أيهم أسبق (البئر اللي بيشتغل بالكهرباء ممكن يظهر فيه مأوى بس من غير ألواح، وده دليل مادي كافي)، ومش بيتحسب من النبات (البقعة الغامقة حوالين البئر بتأرخ استجابة الأرض للمية مش الحفر) · التواريخ التلاتة منفصلة · لو مفيش صورة في الفترة بتتكتب الفترة زي ما هي · دقة 0.3–0.6 م بتوضح غرفة الطلمبة والخزان وصفوف الألواح مش عدد الألواح</small></div>`}
 /* أول ظهور: تأكيد المهندس أولاً، وإلا الترجيح التلقائي · مع نافذة (آخر صورة بدونه ← أول صورة بيه) */
 function dcSiteAuto(x,t){const W=x.wbs;const L=x.wb||[];if(!W||W.v<3)return null;const i=t==='pv'?W.apv:t==='sh'?W.abu:-1;if(i==null)return null;if(i<0)return {none:1,last:L.length?(L[L.length-1].sd||L[L.length-1].rd):null};const D=j=>L[j]?(L[j].sd||L[j].rd):null;return {i,d:D(i),prev:i>0?D(i-1):null,since:i===0}}
 function dcSiteFirst(x,t){const L=x.wb||[];const M=x.wbm||{};const D=i=>L[i]?(L[i].sd||L[i].rd):null;
@@ -10442,7 +10443,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.06-1725';
+const APP_VER='2026.12.06-1745';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

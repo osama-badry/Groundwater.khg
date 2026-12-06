@@ -35,9 +35,9 @@ function evaluatePixel(S,SC){var Sb=S.b||[],Sc=S.c||[],Oc=orb(SC,"c"),nb=[],bb2=
  var out=new Array(6*N);
  for(k=0;k<N;k++){var a=R[k][0],e=R[k][1],mn=[],mm=[],mw=[],yn=[],yw=[],ms2=[],ys2=[];
   for(i=0;i<T.length;i++){var t=T[i];if(t>=a-M5&&t<=e+M5){mn.push(NV[i]);mm.push(MS[i]);mw.push(NM[i]);ms2.push(SW[i])}if(t>e-YR&&t<=e){yn.push(NV[i]);yw.push(NM[i]);ys2.push(SW[i])}}
-  var v=mn.length>0,G=v&&med(mm)>=0.18&&med(mn)>=0.22;var p10=pct(yn.slice(),0.10),p95=pct(yn.slice(),0.95);
+  var v=mn.length>0,mM=v?med(mm):NaN,mN=v?med(mn):NaN,G=v&&mM>=0.18&&mN>=0.22,G18=v&&mM>=0.18&&mN>=0.18,G20=v&&mM>=0.18&&mN>=0.20,G25=v&&mM>=0.18&&mN>=0.25;var p10=pct(yn.slice(),0.10),p95=pct(yn.slice(),0.95);
   var yb=isFinite(p10)&&p10>=0.10&&(p95-p10)<0.15,per=isFinite(p10)&&p10>=0.20;
-  out[k]=(G?1:0)|(yb?2:0)|(v?4:0)|(per?8:0)|128;out[N+k]=v?q(med(mw)-base):255;out[2*N+k]=yw.length?q(med(yw)-base):255;out[3*N+k]=Math.min(254,mn.length);out[4*N+k]=v?q(b2b-med(ms2)):255;out[5*N+k]=ys2.length?q(b2b-med(ys2)):255}
+  out[k]=(G?1:0)|(yb?2:0)|(v?4:0)|(per?8:0)|(G18?16:0)|(G20?32:0)|(G25?64:0)|128;out[N+k]=v?q(med(mw)-base):255;out[2*N+k]=yw.length?q(med(yw)-base):255;out[3*N+k]=Math.min(254,mn.length);out[4*N+k]=v?q(b2b-med(ms2)):255;out[5*N+k]=ys2.length?q(b2b-med(ys2)):255}
  return out}`;
 
 function inPoly(x: number, y: number, P: number[][]) {
@@ -123,6 +123,8 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
       // 1 = غطاء نباتي مؤكد · 2 = أرض مروية/داكنة بدون خضرة · 3 = بداية ري حديثة
       if (G || yo) c[i] = 1; else if (irr || dk) c[i] = 2; else if (nw) c[i] = 3;
     }
+    // حساسية العتبة (7/12): نفس الصور ونفس الطلب — NDVI ≥ 0.18/0.20/0.22/0.25 مع MSAVI ≥ 0.18 · غطاء مؤكد فقط (sv) وإجمالي القاعدة بعد استبدال حد الغطاء (st) · ومتوسط زيادة الرطوبة عن 2017 (dmm) — بدون أي طلب إضافي
+    const TB = [16, 32, 1, 64], sv = [0, 0, 0, 0], st = [0, 0, 0, 0]; let dms = 0, dmn = 0;
     let nv = 0, nc = 0, nt = 0, ns = 0, nn = 0;
     for (let j = 0; j < nIn; j++) {
       const i = inn[j], f = F[i], x = i % W, y = (i / W) | 0;
@@ -138,11 +140,16 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
       const isN = cu && c[i] === 3;
       const per = cu && (isN || ((f & 2) && sY[i] >= 0.04) || (f & 8) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10));
       codes[j * N + k] = (cu ? 1 : 0) | (weak || isN ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0) | (isN ? 16 : 0) | (cu && c[i] !== 1 ? 32 : 0);
+      if (valid) {
+        if (DM[i] !== 255) { dms += dm[i]; dmn++; }
+        const oth = ((f & 2) && sM[i] >= 0.04 && sY[i] >= 0.04) || (sM[i] >= 0.08 && sY[i] >= 0.08) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10 && sM[i] >= 0.02) || (CAND[k][i] && (N === 1 || (k > 0 && CAND[k - 1][i]) || (k < N - 1 && CAND[k + 1][i])));
+        for (let t = 0; t < 4; t++) { const g = !!(f & TB[t]); if (g) sv[t]++; if (g || oth) st[t]++; }
+      }
       if (valid) { nv++; ns += NC[i]; if (cu) { nc++; if (per) nt++; if (isN) nn++; } }
     }
     const s = segs[k];
     months.push(nv > 0 && nv / Math.max(1, nIn) > 0.3
-      ? { m: s.m, a: s.a, b: s.b, part: s.part, frac: nc / nv, tree: nt / nv, sea: (nc - nt) / nv, nw: nn / nv, ndvi: null, valid: nv / nIn, px: nIn, nsc: +(ns / nv).toFixed(1) }
+      ? { m: s.m, a: s.a, b: s.b, part: s.part, frac: nc / nv, tree: nt / nv, sea: (nc - nt) / nv, nw: nn / nv, ndvi: null, valid: nv / nIn, px: nIn, nsc: +(ns / nv).toFixed(1), sv: sv.map((x) => +(x / nv).toFixed(4)), st: st.map((x) => +(x / nv).toFixed(4)), dmm: dmn ? +(dms / dmn).toFixed(3) : null }
       : { m: s.m, a: s.a, b: s.b, part: s.part, frac: null, tree: null, sea: null, ndvi: null, valid: nIn ? nv / nIn : 0, px: nIn });
   }
   let bin = ""; for (let i = 0; i < codes.length; i += 0x8000) bin += String.fromCharCode(...codes.subarray(i, i + 0x8000));

@@ -10553,7 +10553,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.13-1424';
+const APP_VER='2026.12.13-1425';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -11161,7 +11161,7 @@ function satYears(S){const RY=SAT_REG.slice(0,4),hasPre=S.months.some(x=>x.p==='
  return ys.map((k,i)=>{const y=Y[k].y,L=Y[k].L,ok=L.filter(x=>x.f!=null);const first=i===0,last=i===ys.length-1;const ph=k.endsWith('a')?'pre':k.endsWith('b')?'post':'';
   const fromD=first?S.from:ph==='post'?SAT_REG:y+'-01-01',toD=last?S.to:ph==='pre'?addDays(SAT_REG,-1):y+'-12-31';
   const rng='من '+satD(fromD)+' حتى '+satD(toD);
-  const note=ph==='pre'?'قبل اللائحة التنفيذية · '+rng:ph==='post'?'بعد اللائحة التنفيذية · '+rng:first&&last?'من '+satD(S.from)+' حتى تاريخ '+satD(S.to):first?'بدءاً من '+satD(S.from):last?'حتى تاريخ '+satD(S.to):'';
+  /* كل سنة بتاريخ بدايتها ونهايتها (قرار 13/12) */const note=ph==='pre'?'قبل اللائحة التنفيذية · '+rng:ph==='post'?'بعد اللائحة التنفيذية · '+rng:rng;
   const w=satW(L);return {y,ph,note,fromD,toD,t:satWk(L,'t'),s:satWk(L,'s'),rc:satWk(L.filter(x=>x.f!=null),'rc'),n:new Set(L.map(x=>x.m)).size,ok:new Set(ok.map(x=>x.m)).size,avg:w==null?null:+w.toFixed(2),max:+ok.reduce((a,x)=>Math.max(a,x.f),0).toFixed(2)}})}
 const satRegSplit=S=>{if(!(S.from<SAT_REG&&S.to>=SAT_REG))return null;const pre=S.months.filter(x=>(x.b||x.m+'-28')<SAT_REG),post=S.months.filter(x=>(x.a||x.m+'-01')>=SAT_REG);const a=satW(pre),b=satW(post);return {pre:a==null?null:+a.toFixed(2),post:b==null?null:+b.toFixed(2)}};
 const satYearTbl=S=>{const T=satHasT(S),F=x=>x==null?'—':x.toLocaleString('en-US')+' فدان';return `<table class="saty ${T?'wt':''}"><thead><tr><th>السنة</th><th>عدد الشهور</th><th>شهور بصور صالحة</th>${T?'<th>متوسط الأشجار الدائمة</th><th>متوسط المحاصيل الموسمية</th>':''}${S.months.some(x=>x.rc>=0.1)?'<th>منها مستصلح تحت الري</th>':''}<th>متوسط المساحة المنزرعة</th><th>أقصى مساحة</th></tr></thead><tbody>${satYears(S).map(o=>`<tr class="${o.ph?'reg':''}"><td><b class="num">${o.y}</b>${o.note?` <small class="satyn">«${o.note}»</small>`:''}</td><td class="num">${o.n}</td><td class="num">${o.ok}</td>${T?`<td class="num">${F(o.t)}</td><td class="num">${F(o.s)}</td>`:''}${S.months.some(x=>x.rc>=0.1)?`<td class="num">${F(o.rc)}</td>`:''}<td class="num"><b>${F(o.avg)}</b></td><td class="num">${o.ok?F(o.max):'—'}</td></tr>`).join('')}</tbody></table>`};

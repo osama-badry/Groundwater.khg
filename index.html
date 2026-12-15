@@ -10122,7 +10122,7 @@ const _clmPrintVx=clmPrint;clmPrint=function(rid,C){const r=_clmPrintVx.apply(th
 /* مرفق المطالبة: نسخة من المتوسط السنوي للمساحة المنزرعة من تحليل القمر الصناعي (قرار 14/12)
    بيتطبع تلقائياً بعد صفحة المطالبة مباشرة · جميع الحقوق محفوظة للمصمم والمطور - م/ أسامه حسن بدري - 01145060007 */
 /* جدول المتوسط السنوي في المرفق: نفس جدول التقرير بدون عمودي الأشجار الدائمة والمحاصيل الموسمية (قرار 14/12) */
-const cavYearTbl=S=>{const F=x=>x==null?'—':x.toLocaleString('en-US')+' فدان',RC=S.months.some(x=>x.rc>=0.1);return `<table class="saty cavy"><thead><tr><th>السنة</th><th>عدد الشهور</th><th>شهور بصور صالحة</th>${RC?'<th>منها مستصلح تحت الري</th>':''}<th>متوسط المساحة المنزرعة</th><th>أقصى مساحة</th></tr></thead><tbody>${satYears(S).map(o=>`<tr class="${o.ph?'reg':''}"><td class="yc"><b class="num">${o.y}</b>${o.lab?`<span class="ylb">${o.lab}</span>`:''}<small class="ydt">${o.rng}</small></td><td class="num">${o.n}</td><td class="num">${o.ok}</td>${RC?`<td class="num">${F(o.rc)}</td>`:''}<td class="num cavg"><b>${F(o.avg)}</b></td><td class="num">${o.ok?F(o.max):'—'}</td></tr>`).join('')}</tbody></table>`};
+const cavYearTbl=S=>{const F=x=>x==null?'—':x.toLocaleString('en-US')+' فدان',RC=S.months.some(x=>x.rc>=0.1);return `<table class="saty cavy"><thead><tr><th>السنة</th><th>عدد الشهور</th><th>شهور بصور صالحة</th>${RC?'<th>منها مستصلح تحت الري</th>':''}<th>متوسط المساحة المنزرعة</th><th>أقصى مساحة</th></tr></thead><tbody>${satYears(S).map(o=>`<tr class="${o.ph?'reg':''}"><td class="yc"><b class="num">${o.y}</b>${o.lab?`<span class="ylb">${o.lab.replace(' التنفيذية','')}</span>`:''}<small class="ydt">${o.rng}</small></td><td class="num">${o.n}</td><td class="num">${o.ok}</td>${RC?`<td class="num">${F(o.rc)}</td>`:''}<td class="num cavg"><b>${F(o.avg)}</b></td><td class="num">${o.ok?F(o.max):'—'}</td></tr>`).join('')}</tbody></table>`};
 /* المرفق لازم يبقى صفحة واحدة: لو المحتوى أطول من الصفحة بيتضغط على درجات لحد ما التوقيعات تيجي فوق التذييل */
 function cavFit(g){try{if(!g||!g.isConnected)return;g.classList.remove('cf1','cf2','cf3');const over=()=>{const f=g.querySelector('.clft'),sg=g.querySelector('.cavsig');if(!f||!sg)return false;return sg.getBoundingClientRect().bottom>f.getBoundingClientRect().top-1};for(const k of ['cf1','cf2','cf3']){if(!over())break;g.classList.add(k)}}catch(e){console.warn('cavFit',e)}}
 window.addEventListener('beforeprint',()=>{document.querySelectorAll('#print .clmavg').forEach(cavFit)});
@@ -10818,7 +10818,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.14-1610';
+const APP_VER='2026.12.15-0455';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -12765,5 +12765,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
 		print-color-adjust: exact;
 		}
 	}
+
+/* الورق دايماً فاتح: لو الجهاز على الوضع الداكن، ألوان الواجهة (خلفيات الملاحظات والكروت) ماتدخلش على التقارير المطبوعة (قرار 15/12) */
+:root[data-theme="dark"] .a4,:root[data-theme="dark"] #print .prwrap{--bg:#ECF1F0;--surface:#FFFFFF;--surface2:#F4F7F6;--muted:#5A6E71;--line:#D5DFDD;--gold:#A87B22;--gold-soft:#F4E8CB;--teal:#0F7473;--teal-soft:#D3ECEA;--ok:#2C7D4D;--ok-soft:#DCF0E3;--warn:#B56E12;--warn-soft:#FBEBD2;--bad:#B9362F;--bad-soft:#F8DEDB;--aqs1:#eef4f6;--aqs2:#f6f3ea;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .a4,:root:not([data-theme="light"]) #print .prwrap{--bg:#ECF1F0;--surface:#FFFFFF;--surface2:#F4F7F6;--muted:#5A6E71;--line:#D5DFDD;--gold:#A87B22;--gold-soft:#F4E8CB;--teal:#0F7473;--teal-soft:#D3ECEA;--ok:#2C7D4D;--ok-soft:#DCF0E3;--warn:#B56E12;--warn-soft:#FBEBD2;--bad:#B9362F;--bad-soft:#F8DEDB;--aqs1:#eef4f6;--aqs2:#f6f3ea;color-scheme:light}}
+.a4 .note:not(.warn):not(.bad):not(.ok){background:#f6f8f8;color:#1A2326;border:1px solid #d5dfdd;border-inline-start:3px solid #B08A2E}
+.a4.clmavg table.saty.cavy td.yc.yc{white-space:nowrap!important}
+.a4.clmavg .cavy th:first-child{width:45%}
 </style>
 </body></html>

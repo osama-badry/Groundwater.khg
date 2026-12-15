@@ -2747,14 +2747,19 @@ function rowsToGeo(rows,fname){const out={well:null,wells:[],polys:[],errors:[],
   if(pg){(groups[pg]=groups[pg]||[]).push([la,lo])}
   else if(name&&!/^\d+$/.test(name)){if(!out.well){out.well={la,lo,name};out.wells.push(out.well)}else if(/بئر|بير|well/i.test(name))out.wells.push({la,lo,name});else (groups['نقاط إضافية']=groups['نقاط إضافية']||[]).push([la,lo])}
   else (groups['حدود الأرض']=groups['حدود الأرض']||[]).push([la,lo])});
- Object.entries(groups).forEach(([name,pts])=>{if(pts.length>=3)out.polys.push({name,pts,m2:polyArea(pts)});else if(!out.well&&pts.length){out.well={la:pts[0][0],lo:pts[0][1],name};out.wells.push(out.well)}});
+ Object.entries(groups).forEach(([name,pts])=>{if(pts.length>=3){const q={name,pts,m2:polyArea(pts)};if(polyCross(pts)){q.cross=1;if(!out.warn.includes('cross'))out.warn.push('cross')}out.polys.push(q)}else if(!out.well&&pts.length){out.well={la:pts[0][0],lo:pts[0][1],name};out.wells.push(out.well)}});
  if(!out.well&&!out.polys.length&&!out.errors.length)out.errors.push('الملف لا يحتوي على إحداثيات صالحة.');
  if(!out.well&&out.polys.length)out.warn.push('nowell');
  if(out.wells.length&&out.polys.length&&out.wells.some(w=>!out.polys.some(p=>inPoly([w.la,w.lo],p.pts))))out.warn.push('outside');{const q=out.well||(out.polys[0]&&out.polys[0].pts[0]&&{la:out.polys[0].pts[0][0],lo:out.polys[0].pts[0][1]});if(q&&typeof inGov==='function'&&!inGov(q.la,q.lo))out.warn.push('outgov')}
  return out}
 function kmlToGeo(txt,fname){const d=new DOMParser().parseFromString(txt,'text/xml');const rows=[['Name','Longitude','Latitude','PolygonName']];
- [...d.getElementsByTagName('Placemark')].forEach(pm=>{const nm=(pm.getElementsByTagName('name')[0]||{}).textContent||'';const isPoly=pm.getElementsByTagName('Polygon').length>0;const c=(pm.getElementsByTagName('coordinates')[0]||{}).textContent||'';
-  c.trim().split(/\s+/).forEach((t,i,arr)=>{const [lo,la]=t.split(',').map(Number);if(isNaN(lo))return;if(isPoly&&i===arr.length-1&&arr.length>3&&t===arr[0])return;rows.push(isPoly?[i+1,lo,la,nm||'حدود الأرض']:[nm||'البئر',lo,la,''])})});
+ /* 15/12: كل <Polygon> قطعة لوحدها. قبل كده القطع اللي ليها نفس الاسم (أو من غير اسم) كانت بتتجمع في حدود واحدة متقاطعة، فالمساحة بتطلع غلط والقمر الصناعي يقرا أجزاء غلط أو ولا حاجة */
+ const used={};const key=b=>{let k=b,i=2;while(used[k])k=b+' · '+(i++);used[k]=1;return k};
+ [...d.getElementsByTagName('Placemark')].forEach(pm=>{const nm=((pm.getElementsByTagName('name')[0]||{}).textContent||'').trim();const PG=[...pm.getElementsByTagName('Polygon')];
+  if(PG.length){PG.forEach((pg,q)=>{const ob=pg.getElementsByTagName('outerBoundaryIs')[0]||pg;const c=(ob.getElementsByTagName('coordinates')[0]||{}).textContent||'';const k=key((nm||'حدود الأرض')+(PG.length>1?' ('+(q+1)+')':''));
+   c.trim().split(/\s+/).forEach((t,i,arr)=>{const [lo,la]=t.split(',').map(Number);if(isNaN(lo)||isNaN(la))return;if(i===arr.length-1&&arr.length>3&&t===arr[0])return;rows.push([i+1,lo,la,k])})});return}
+  const c=(pm.getElementsByTagName('coordinates')[0]||{}).textContent||'';
+  c.trim().split(/\s+/).forEach(t=>{const [lo,la]=t.split(',').map(Number);if(isNaN(lo))return;rows.push([nm||'البئر',lo,la,''])})});
  return rowsToGeo(rows,fname)}
 async function parseCoordFile(file){const name=file.name;const ext=name.split('.').pop().toLowerCase();
  if(ext==='kml'){return kmlToGeo(await file.text(),name)}
@@ -2796,7 +2801,7 @@ function geoSummary(g,conf,kind){if(!g)return '';if(g.errors&&g.errors.length&&!
   ${conf?`<div><span>فحص التعارض</span><b style="color:${conf.length?'var(--bad)':'var(--ok)'}">${conf.length?conf.length+' بئر متعارض':'✓ لا توجد آبار داخل الأرض أو على بعد '+NEAR+' م'}</b></div>`:''}
   ${g.warn.includes('outside')?'<div class="note warn">نقطة البئر تقع خارج حدود الأرض المرسومة. راجع الملف.</div>':''}${g.warn.includes('outgov')?'<div class="note bad">⚠ الإحداثيات خارج حدود محافظة الوادي الجديد · غالباً فيه غلط في الملف (ترتيب خط الطول والعرض أو نظام الإحداثيات).</div>':''}
   ${g.warn.includes('nowell')?'<div class="note warn">لا توجد نقطة للبئر في الملف، تم رسم حدود الأرض فقط.</div>':''}
-  ${g.warn.includes('swap')?'<div class="note">تم تصحيح ترتيب خط الطول والعرض تلقائياً.</div>':''}
+  ${g.warn.includes('swap')?'<div class="note">تم تصحيح ترتيب خط الطول والعرض تلقائياً.</div>':''}${g.warn.includes('cross')?`<div class="note bad">⚠ حدود ${esc((g.polys||[]).filter(q=>q.cross).map(q=>q.name).join('، ')||'الأرض')} متقاطعة مع نفسها: الرؤوس مش بالترتيب حوالين الأرض أو قطعتين في نفس المجموعة · المساحة والتحليل عليها هيطلعوا غلط، صحّح الملف.</div>`:''}
   ${g.errors.length?`<div class="note warn">${g.errors.slice(0,3).map(esc).join('<br>')}</div>`:''}</div></div>`}
 function miniMapG(well,polys,conf,wells){const XW=(wells||[]).filter(w=>w!==well);const pts=[...(polys||[]).flatMap(p=>p.pts),...(well?[[well.la,well.lo]]:[]),...XW.map(w=>[w.la,w.lo]),...(conf||[]).map(c=>[c.la,c.lo])];if(!pts.length)return '';
  const W=320,H=220,pad=26,la0=Math.min(...pts.map(p=>p[0])),la1=Math.max(...pts.map(p=>p[0])),lo0=Math.min(...pts.map(p=>p[1])),lo1=Math.max(...pts.map(p=>p[1]));const k=Math.cos(la0*Math.PI/180);
@@ -5402,7 +5407,12 @@ function polyInset(P,d){try{let Q=P.map(p=>[+p[0],+p[1]]);if(Q.length>3&&Q[0][0]
  for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(i===0&&j===n-1)continue;if(cr(out[i],out[(i+1)%n],out[j],out[(j+1)%n]))return null}
  return out.map(p=>[+(p[1]/ky).toFixed(7),+(p[0]/kx).toFixed(7)])}catch(_){return null}}
 const DC_EDGE=10,DC_PRE=0.2;
-async function drillCheck(P,onp,opt){opt=opt||{};const SF=window.__satFetch||clFetch;const to=addDays(todayISO(),-5);
+/* 15/12: هل حدود الأرض متقاطعة مع نفسها؟ (رؤوس مش بالترتيب حوالين الأرض، أو قطعتين اتدمجوا في حدود واحدة) */
+function polyCross(P){try{let Q=(P||[]).map(p=>[+p[1],+p[0]]).filter((p,i,a)=>!i||p[0]!==a[i-1][0]||p[1]!==a[i-1][1]);if(Q.length>3&&Q[0][0]===Q[Q.length-1][0]&&Q[0][1]===Q[Q.length-1][1])Q.pop();const n=Q.length;if(n<4)return false;
+ const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));const cr=(a,b,c,e)=>o(a,b,c)*o(a,b,e)<0&&o(c,e,a)*o(c,e,b)<0;
+ for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(i===0&&j===n-1)continue;if(cr(Q[i],Q[(i+1)%n],Q[j],Q[(j+1)%n]))return true}return false}catch(_){return false}}
+const DC_CROSS='حدود الأرض متقاطعة مع نفسها (ترتيب الرؤوس مش ماشي حوالين الأرض، أو قطعتين اتدمجوا في حدود واحدة) · المساحة المحسوبة منها غلط ونتيجة القمر الصناعي عليها مش صحيحة · صحّح الحدود أو ارفع ملف الإحداثيات تاني وأعد الفحص';
+async function drillCheck(P,onp,opt){opt=opt||{};const SF=window.__satFetch||clFetch;const to=addDays(todayISO(),-5);if(polyCross(P))return {err:DC_CROSS,cross:1};
  const A0=polyM2(P);let Pi=opt.noInset?null:polyInset(P,DC_EDGE),edge=DC_EDGE;if(Pi&&polyM2(Pi)<A0*0.75){Pi=opt.noInset?null:polyInset(P,5);edge=5}if(Pi&&polyM2(Pi)<A0*0.6)Pi=null;const PP=Pi||P;
  const parts=[[DC_FROM,'2018-12-31','l1c'],['2019-01-01','2021-12-31','l2a'],['2022-01-01',to,'l2a']];let done=0;
  const runs=await Promise.all(parts.map(async([a,b,c])=>{let j=null,last='';for(let t=0;t<3&&!j;t++){try{if(t)await new Promise(z=>setTimeout(z,2500*t));const res=await SF('/functions/v1/sat-ndvi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({poly:PP,from:a,to:b,reg:SAT_REG,v:3,mode:'auto',coll:c}),timeout:150000});const x=await res.json().catch(()=>({error:'bad_json'}));if(x&&x.ok)j=x;else last=(x&&x.error)||'http_'+res.status}catch(e){last=(e&&e.message)||'net'}if(/^(forbidden|bad_poly|no_cdse_secret)$/.test(last))break}
@@ -5413,7 +5423,8 @@ async function drillCheck(P,onp,opt){opt=opt||{};const SF=window.__satFetch||clF
  /* 13/12 — ضمانة: غياب القراءات ليس غياباً للزراعة. لو القراءات الصالحة أقل من 30% من الشهور (أو أقل من 6) يُعاد الفحص على الحدود الأصلية بدون استبعاد الشريط، ولو استمر النقص تكون النتيجة «تعذر الحكم» */
  const minV=Math.max(6,Math.round(M.length*0.3));
  if(V.length<minV){if(Pi&&!opt.noInset)return drillCheck(P,onp,Object.assign({},opt,{noInset:1}));
-  return {start:null,v:'تعذر الحكم · القمر الصناعي لم يُرجع قراءات صالحة كافية لهذه الأرض',v1:'تعذر الحكم من القمر الصناعي',v2:`القراءات الصالحة ${V.length} من ${M.length} شهراً فقط · لا يُستنتج من ذلك عدم وجود زراعات · راجع حدود الأرض (اتجاه الإحداثيات وترتيب الرؤوس) أو أعد الفحص لاحقاً، ويُعتمد على الصور عالية الدقة والمعاينة`,lv:'na',na:1,M,pre:[],landF:+landF.toFixed(2),thr:+thr.toFixed(2),thrMan:thrMan?1:0,edge:Pi?edge:0,gaps:M.length-V.length,err:err?err.err:null,at:Date.now(),by:me().n}}
+  const pxMax=Math.max(0,...runs.flatMap(x=>(x.months||[]).map(m=>+m.px||0)));
+  return {start:null,v:'تعذر الحكم · القمر الصناعي لم يُرجع قراءات صالحة كافية لهذه الأرض',v1:'تعذر الحكم من القمر الصناعي',v2:(pxMax?'':'القمر الصناعي ما قراش ولا نقطة جوه الحدود دي (غالباً الحدود معيبة أو صغيرة جداً) · ')+`القراءات الصالحة ${V.length} من ${M.length} شهراً فقط · لا يُستنتج من ذلك عدم وجود زراعات · راجع حدود الأرض (اتجاه الإحداثيات وترتيب الرؤوس) أو أعد الفحص لاحقاً، ويُعتمد على الصور عالية الدقة والمعاينة`,px:pxMax,lv:'na',na:1,M,pre:[],landF:+landF.toFixed(2),thr:+thr.toFixed(2),thrMan:thrMan?1:0,edge:Pi?edge:0,gaps:M.length-V.length,err:err?err.err:null,at:Date.now(),by:me().n}}
  for(let i=0;i<V.length;i++){const w=V.slice(i,i+4);if(w.length<3)break;if(w.filter(x=>x.f>=thr).length>=3&&V[i].f>=thr){start=V[i].m;break}}
  const cut=ZONE_CUT.slice(0,7);const pre=V.filter(m=>m.m<cut&&m.f>=DC_PRE).map(m=>[m.m,m.f]);let v1,v2,lv;
  if(start&&start===V[0].m&&start<='2016-03'){v1='الزراعات موجودة منذ بداية الصور المتاحة (2016)';v2='البئر قائم قبل القانون';lv='ok'}
@@ -6138,7 +6149,7 @@ async function dcNoOverlap(L){if(!L||L.length<2)return;try{if(!window.polygonCli
   if(!hit.length)continue;const hole=rest.some(pg=>pg.length>1);const parts=rest.map(pg=>pg[0].slice(0,-1).map(([lo,la])=>[+la.toFixed(6),+lo.toFixed(6)])).filter(r=>r.length>=3);if(!parts.length)continue;parts.sort((a,b)=>polyM2(b)-polyM2(a));
   const f0=L[i].f;L[i].g0=ring(L[i]);L[i].pts=parts[0];const ll=r=>r.slice(0,-1).map(([lo,la])=>[la,lo]);L[i].f=+satFed(rest.reduce((t,pg)=>t+polyM2(ll(pg[0]))-pg.slice(1).reduce((u,h)=>u+polyM2(ll(h)),0),0)).toFixed(2);L[i].ov={fed:+Math.max(0,f0-L[i].f).toFixed(2),with:hit,gross:f0,hole}}
  const t=L.filter(q=>q.ov);if(t.length)setTimeout(()=>toast('⚠ تداخل بين القطع: '+t.map(q=>`${q.n||'قطعة'} اتخصم منها ${q.ov.fed} ف مشتركة مع ${q.ov.with.join('، ')} (بتتحسب مرة واحدة بس)${q.ov.hole?' — القطعة السابقة جوه القطعة دي بالكامل، راجع الحدود يدوياً':''}`).join(' · '),9000),600)}catch(_){toast('تعذر فحص التداخل بين القطع')}}
-async function dcFile(f){try{const g=await parseCoordFile(f);{const nm=await dcNameOf(f,g);if(nm){DCT.nm=nm.slice(0,80);setTimeout(()=>toast('✓ اسم الفحص من الملف: '+DCT.nm,3500),400)}}if(g.polys&&g.polys.length){DCT.polys=g.polys.map(q=>({n:q.name||'',pts:q.pts.map(p=>[+(+p[0]).toFixed(6),+(+p[1]).toFixed(6)]),f:+satFed(polyM2(q.pts)).toFixed(2)}));await dcNoOverlap(DCT.polys);DCT.pi=0;DCT.P=DCT.polys[0].pts}else{DCT.polys=null}if(g.well)DCT.pt={la:g.well.la,lo:g.well.lo};if(!DCT.pt&&DCT.P)DCT.pt={la:+(DCT.P.reduce((a,p)=>a+p[0],0)/DCT.P.length).toFixed(6),lo:+(DCT.P.reduce((a,p)=>a+p[1],0)/DCT.P.length).toFixed(6)};rerender();toast(g.polys&&g.polys.length?'✓ تمت قراءة حدود الأرض ('+DCT.P.length+' نقطة)':'لم يُعثر على حدود أرض في الملف')}catch(_){toast('تعذر قراءة الملف')}}
+async function dcFile(f){try{const g=await parseCoordFile(f);{const nm=await dcNameOf(f,g);if(nm){DCT.nm=nm.slice(0,80);setTimeout(()=>toast('✓ اسم الفحص من الملف: '+DCT.nm,3500),400)}}if(g.polys&&g.polys.length){DCT.polys=g.polys.map(q=>({n:q.name||'',pts:q.pts.map(p=>[+(+p[0]).toFixed(6),+(+p[1]).toFixed(6)]),f:+satFed(polyM2(q.pts)).toFixed(2)}));await dcNoOverlap(DCT.polys);DCT.pi=0;DCT.P=DCT.polys[0].pts}else{DCT.polys=null}if(g.well)DCT.pt={la:g.well.la,lo:g.well.lo};if(!DCT.pt&&DCT.P)DCT.pt={la:+(DCT.P.reduce((a,p)=>a+p[0],0)/DCT.P.length).toFixed(6),lo:+(DCT.P.reduce((a,p)=>a+p[1],0)/DCT.P.length).toFixed(6)};rerender();toast(g.polys&&g.polys.length?'✓ تمت قراءة حدود الأرض ('+DCT.P.length+' نقطة)':'لم يُعثر على حدود أرض في الملف');if(g.polys&&g.polys.some(q=>polyCross(q.pts)))setTimeout(()=>toast('⚠ '+DC_CROSS,9000),1200)}catch(_){toast('تعذر قراءة الملف')}}
 async function dcBA(btn){const x=DCT.res;if(!x||!x.PP)return;const box=btn.closest('.card').querySelector('.satba');const fake={id:'dct'};const P=x.PP;
  const lm=addDays(todayISO(),-40).slice(0,7);const M=[['2021-09','قبل القانون · سبتمبر 2021'],['2023-01','بدء اللائحة · يناير 2023'],[lm,'الأحدث · '+lm]];if(x.start&&!M.some(m=>m[0]===x.start))M.unshift([x.start,'أول ظهور · '+x.start]);box.hidden=false;box.innerHTML='<div class="satld"><i></i>جارٍ تحميل الصور…</div>';const SF=window.__satFetch||clFetch;
  const out=await Promise.all(M.map(async([m,t])=>{const [y,mo]=m.split('-').map(Number);const last=new Date(Date.UTC(y,mo,0)).getUTCDate();try{const x=await satCropImg(P,m);if(!x)throw 0;return [t,x.u,x]}catch(_){return [t,null]}}));
@@ -10818,7 +10829,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.15-0455';
+const APP_VER='2026.12.15-0520';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

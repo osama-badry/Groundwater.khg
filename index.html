@@ -2768,15 +2768,24 @@ function rowsToGeo(rows,fname){const out={well:null,wells:[],polys:[],errors:[],
  return out}
 function kmlToGeo(txt,fname){const d=new DOMParser().parseFromString(txt,'text/xml');const rows=[['Name','Longitude','Latitude','PolygonName']];
  /* 15/12: كل <Polygon> قطعة لوحدها. قبل كده القطع اللي ليها نفس الاسم (أو من غير اسم) كانت بتتجمع في حدود واحدة متقاطعة، فالمساحة بتطلع غلط والقمر الصناعي يقرا أجزاء غلط أو ولا حاجة */
- const used={};const key=b=>{let k=b,i=2;while(used[k])k=b+' · '+(i++);used[k]=1;return k};const PT=[];
+ const used={};const key=b=>{let k=b,i=2;while(used[k])k=b+' · '+(i++);used[k]=1;return k};const PT=[],SKIP=[],CIRC=[];
  [...d.getElementsByTagName('Placemark')].forEach(pm=>{const nm=((pm.getElementsByTagName('name')[0]||{}).textContent||'').trim();const PG=[...pm.getElementsByTagName('Polygon')];
-  if(PG.length){PG.forEach((pg,q)=>{const ob=pg.getElementsByTagName('outerBoundaryIs')[0]||pg;const c=(ob.getElementsByTagName('coordinates')[0]||{}).textContent||'';const k=key((nm||'حدود الأرض')+(PG.length>1?' ('+(q+1)+')':''));
+  if(PG.length){PG.forEach((pg,q)=>{const ob=pg.getElementsByTagName('outerBoundaryIs')[0]||pg;const c=(ob.getElementsByTagName('coordinates')[0]||{}).textContent||'';{const rg=kmlRing(c,nm);if(rg){CIRC.push({nm,c,lb:(nm||'حدود الأرض')+(PG.length>1?' ('+(q+1)+')':''),ctr:rg===1?null:rg});return}}const k=key((nm||'حدود الأرض')+(PG.length>1?' ('+(q+1)+')':''));
    c.trim().split(/\s+/).forEach((t,i,arr)=>{const [lo,la]=t.split(',').map(Number);if(isNaN(lo)||isNaN(la))return;if(i===arr.length-1&&arr.length>3&&t===arr[0])return;rows.push([i+1,lo,la,k])})});return}
   const c=(pm.getElementsByTagName('coordinates')[0]||{}).textContent||'';
   c.trim().split(/\s+/).forEach(t=>{const [lo,la]=t.split(',').map(Number);if(isNaN(lo))return;PT.push([nm,lo,la])})});
  /* 15/12: ملفات KMZ (زي اللي بيطلعها المحول) فيها المضلع + فولدر «نقاط الحدود» بنقط مرقّمة 1..N على نفس الرؤوس. النقط دي كانت بتتلزق في آخر نفس الحدود فالحلقة تتلف مرتين: المساحة الضعف والبئر يبان برّه الأرض. لو الملف فيه مضلعات: النقط المرقّمة أو اللي من غير اسم مش حدود، وبتتشال */
+ {const hasLand=rows.length>1;const add=(c,lb)=>{const k=key(lb);c.trim().split(/\s+/).forEach((t,i,arr)=>{const [lo,la]=t.split(',').map(Number);if(isNaN(lo)||isNaN(la))return;if(i===arr.length-1&&arr.length>3&&t===arr[0])return;rows.push([i+1,lo,la,k])})};
+  CIRC.forEach(o=>{const nearWell=!o.ctr||PT.some(([n,lo,la])=>Math.hypot((lo-o.ctr[0])*111320*Math.cos(o.ctr[1]*Math.PI/180),(la-o.ctr[1])*110540)<50);if(hasLand&&nearWell)SKIP.push(o.nm||'دايرة');else add(o.c,o.lb)})}
  const hasPg=rows.length>1;PT.forEach(([nm,lo,la])=>{if(hasPg&&(!nm||/^\d+$/.test(nm)))return;rows.splice(1,0,[nm||'البئر',lo,la,''])});
- return rowsToGeo(rows,fname)}
+ const G=rowsToGeo(rows,fname);if(SKIP.length&&G&&!G.errors?.length){(G.warn=G.warn||[]).push('اتجاهلت '+(SKIP.length===1?'دايرة نطاق البئر «'+SKIP[0]+'»':SKIP.length+' دواير نطاق حوالين البئر')+' · دي مش حدود أرض')}return G}
+/* 16/12: ملفات KMZ أحياناً فيها دايرة نطاق/حرم حوالين البئر (زي «نطاق بئر 1» في طلب 819) كانت بتتسجل قطعة أرض تانية.
+ بتتشال لو الملف فيه حدود أرض تانية: أي مضلع اسمه فيه نطاق/حرم/دائرة/buffer، أو دايرة منتظمة (16 نقطة فأكتر على نفس البعد من المركز ±3%) مركزها على نقطة البئر (أقل من 50 م).
+ دايرة لوحدها في الملف أو مش حوالين البئر (زي أرض بيفوت) بتفضل قطعة أرض عادي */
+function kmlRing(c,nm){if(/نطاق|حرم|دائر|دايرة|buffer|radius|circle/i.test(nm||''))return 1;
+ const P=c.trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(p=>!isNaN(p[0])&&!isNaN(p[1]));if(P.length<16)return 0;
+ const cy=P.reduce((a,p)=>a+p[1],0)/P.length,cx=P.reduce((a,p)=>a+p[0],0)/P.length,k=Math.cos(cy*Math.PI/180);const R=P.map(p=>Math.hypot((p[0]-cx)*k,p[1]-cy));const m=R.reduce((a,x)=>a+x,0)/R.length;if(!m)return 0;
+ return Math.max(...R.map(r=>Math.abs(r-m)))/m<0.03?[cx,cy]:0}
 async function parseCoordFile(file){const name=file.name;const ext=name.split('.').pop().toLowerCase();
  if(ext==='kml'){return kmlToGeo(await file.text(),name)}
  if(ext==='kmz'){try{return kmlToGeo(await gcUnzip(await file.arrayBuffer()),name)}catch(_){return {errors:['ملف KMZ غير صالح'],polys:[],warn:[]}}}
@@ -4255,7 +4264,7 @@ async function clPull(quiet){if(!clActive()||!navigator.onLine||CL.busy)return;C
   const rq=await clPage('requests',c.r,'id,data,updated_at');rq.forEach(mergeReq);if(rq.length){c.r=rq[rq.length-1].updated_at;n+=rq.length}
   const wl=await clPage('wells',c.w,'i,data,updated_at');wl.forEach(mergeWell);if(wl.length){c.w=wl[wl.length-1].updated_at;n+=wl.length;if(typeof WC==='function'&&WC._c)WC._c=null}
   if(me().r===0||ra().lsec!=='none'){try{const dl=await clPage('declarations',c.d,'code,data,updated_at');dl.forEach(row=>{if(pendingKey('dr:'+row.code))return;const L=decls();const i=L.findIndex(x=>x.code===row.code);if(i>=0)L[i]=row.data;else L.unshift(row.data)});if(dl.length){c.d=dl[dl.length-1].updated_at;n+=dl.length;decls().sort((a,b)=>b.at.localeCompare(a.at))}}catch(_){}}
-  if(vrAccess()){try{const vl=await clPage('variations',c.v,'rid,data,updated_at');vl.forEach(row=>{if(pendingKey('v:'+row.rid)||VR_BUSY.has(+row.rid))return;const L=vrs()[row.rid];if(L&&L.sat&&row.data&&!row.data.sat&&(L.sat.at||'')>(row.updated_at||''))row.data.sat=L.sat;if(L&&row.data)['ba','wu','th'].forEach(k=>{if(L[k]&&!row.data[k]&&(L[k].at||'')>(row.updated_at||''))row.data[k]=L[k]});vrs()[row.rid]=row.data});if(vl.length){c.v=vl[vl.length-1].updated_at;n+=vl.length}}catch(_){}}else{try{const f=await clRpc('vr_feed');if(f){if(JSON.stringify(f)!==JSON.stringify(S.vfeed))n++;S.vfeed=f}}catch(_){}}
+  if(vrAccess()){try{if(!S.vcu){S.vcu={};c.v=''}const vl=await clPage('variations',c.v,'rid,data,updated_at');vl.forEach(row=>{if(pendingKey('v:'+row.rid)||VR_BUSY.has(+row.rid))return;if(row.data)vrBase(row.rid,row.data,row.updated_at);const L=vrs()[row.rid];if(L&&L.sat&&row.data&&!row.data.sat&&(L.sat.at||'')>(row.updated_at||''))row.data.sat=L.sat;if(L&&row.data)['ba','wu','th'].forEach(k=>{if(L[k]&&!row.data[k]&&(L[k].at||'')>(row.updated_at||''))row.data[k]=L[k]});vrs()[row.rid]=row.data});if(vl.length){c.v=vl[vl.length-1].updated_at;n+=vl.length}}catch(_){}}else{try{const f=await clRpc('vr_feed');if(f){if(JSON.stringify(f)!==JSON.stringify(S.vfeed))n++;S.vfeed=f}}catch(_){}}
   if(me().r===0||ra().lsec!=='none'||ra().db!=='none'){try{const wl2=await clPage('well_contacts',c.wc,'i,data,updated_at');wl2.forEach(row=>{if(pendingKey('wc:'+row.i))return;wcs()[row.i]=row.data});if(wl2.length){c.wc=wl2[wl2.length-1].updated_at;n+=wl2.length}}catch(_){}}
   try{n+=await lgPull()}catch(_){}
   try{n+=await dvPull()}catch(_){}
@@ -4272,6 +4281,25 @@ function rowsForReq(ids){return ids.map(id=>R.find(x=>x.id==id)||RHOLD[id]||S.ad
 const findReq=id=>R.find(x=>x.id==id)||RHOLD[id]||S.added.find(x=>x.id==id);
 async function clReqResult(res){if(!res)return;{const bl=res.blocked||[];if(bl.length)toast('⛔ الخادم رفض حفظ '+(bl.length===1?'الطلب م '+bl[0]:bl.length+' طلبات')+': بئر جديد داخل منطقة الحظر المائي · يجب رفض الطلب')}(res.saved||[]).forEach(s=>{const r=findReq(s.id);if(r)r._cu=s.u;if(S.mods[s.id])S.mods[s.id]._cu=undefined});const cf=res.conflicts||[];if(cf.length){try{const rows=await clJson('/rest/v1/requests?select=id,data,updated_at&id=in.('+cf.join(',')+')');(rows||[]).forEach(row=>mergeReq(row,true))}catch(_){}toast('☁ '+(cf.length===1?'الطلب م '+cf[0]+' عُدّل':cf.length+' طلبات عُدّلت')+' من جهاز آخر قبل مزامنة تعديلك · تم تحميل أحدث نسخة، راجعه وأعد الإجراء إن لزم');if(drawerOpen())renderDrawer();rerender()}}
 async function clWellResult(res){if(!res)return;(res.saved||[]).forEach(s=>{const o=WB.find(x=>x.i==s.i);if(o)o._cu=s.u});const cf=res.conflicts||[];if(cf.length){try{const rows=await clJson('/rest/v1/wells?select=i,data,updated_at&i=in.('+cf.join(',')+')');(rows||[]).forEach(row=>mergeWell(row,true))}catch(_){}toast('☁ '+cf.length+' بئر عُدّل من جهاز آخر · تم تحميل أحدث نسخة')}}
+/* 16/12: فحص تعارض المتغيرات. الجهاز بيبعت آخر نسخة شافها (S.vcu) والسيرفر يرفض الكتابة فوق نسخة أحدث؛ ساعتها الجهاز يجيب الأحدث ويدمج على مستوى الحقول:
+ اللي اتغير عندك بس ياخد تعديلك، اللي اتغير في الجهاز التاني بس ياخد بتاعه، واللي اتغير في الاتنين ياخد الأحدث لو فيه تاريخ (زي التحليل) وإلا نسخة السيرفر. السجل بيتجمع من الاتنين */
+const VH=x=>{const t=JSON.stringify(x);if(t===undefined)return '-';let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)+'.'+t.length};
+const vrHashes=d=>{const o={};Object.keys(d||{}).forEach(k=>{o[k]=VH(d[k])});return o};
+function vrBase(rid,d,u){S.vcu=S.vcu||{};S.vbh=S.vbh||{};S.vcu[rid]=u;S.vbh[rid]=vrHashes(d)}
+const VR_KN={sat:'تحليل القمر الصناعي',fld:'المعاينة الميدانية',xp:'القطع الإضافية',st:'المرحلة',clm:'حساب المطالبة',basis:'أساس بداية الفترة',nt:'الملاحظات',amt:'قيمة المطالبة'};
+async function clVrPush(rid){for(let t=0;t<3;t++){const v=vrs()[rid];if(!v)return;const H=vrHashes(v);
+  const res=await clRpc('save_variations',{rows:[{rid:v.rid,base:(S.vcu||{})[rid]||null,data:v}]});if(!res||typeof res!=='object')return;
+  const sv=(res.saved||[]).find(x=>x.rid==rid);if(sv){S.vcu=S.vcu||{};S.vcu[rid]=sv.u;(S.vbh=S.vbh||{})[rid]=H;return}
+  if(!(res.conflicts||[]).some(x=>x==rid))return;
+  const rows=await clJson('/rest/v1/variations?select=rid,data,updated_at&rid=eq.'+rid);const row=rows&&rows[0];if(!row||!row.data)return;
+  const L=vrs()[rid],R0=row.data,B=(S.vbh||{})[rid],M=Object.assign({},R0),both=[];
+  new Set([...Object.keys(L),...Object.keys(R0)]).forEach(k=>{if(k==='log')return;const lh=VH(L[k]),rh=VH(R0[k]);if(lh===rh)return;const bh=B?(k in B?B[k]:'-'):null;
+   const lc=B?lh!==bh:true,rc=B?rh!==bh:false;const put=()=>{if(L[k]===undefined)delete M[k];else M[k]=L[k]};
+   if(lc&&!rc)put();else if(lc&&rc){const la=L[k]&&L[k].at,ra_=R0[k]&&R0[k].at;if(la&&ra_&&la>ra_)put();else both.push(k)}});
+  {const seen=new Set();M.log=[...(R0.log||[]),...(L.log||[])].filter(x=>{const q=(x.ts||'')+'|'+x.t;if(seen.has(q))return false;seen.add(q);return true}).sort((a,b)=>(a.ts||0)-(b.ts||0))}
+  Object.keys(L).forEach(k=>delete L[k]);Object.assign(L,M);vrBase(rid,R0,row.updated_at);try{save()}catch(_){}
+  toast('☁ المتغيرات م '+rid+' اتعدلت من جهاز تاني قبل مزامنة تعديلك · اتدمج التعديلين'+(both.length?' · اتاخد من الجهاز التاني: '+both.map(k=>VR_KN[k]||k).join('، '):''),7000);try{rerender()}catch(_){}
+  if(VH(M)===VH(R0))return}}
 async function clPushOp(op){const k=op.key;
  if(k[0]==='r'&&/^r\d+$/.test(k)){const id=+k.slice(1);const rows=rowsForReq([id]);if(rows.length)await clReqResult(await clRpc('save_requests',{rows}));return}
  if(k.startsWith('imp')){const ids=[...new Set([...Object.keys(S.mods||{}).map(Number),...(S.added||[]).map(a=>a.id)])];for(let i=0;i<ids.length;i+=200){const rows=rowsForReq(ids.slice(i,i+200));if(rows.length&&[0,1,2].includes(me().r))await clReqResult(await clRpc('save_requests',{rows}))}
@@ -4282,7 +4310,7 @@ async function clPushOp(op){const k=op.key;
  if(k.startsWith('bulkw:')){const is=(S.bulk||{})[k]||[];if([0,1,3].includes(me().r))for(let i=0;i<is.length;i+=80){const rows=is.slice(i,i+80).map(x=>WB.find(o=>o.i==x)).filter(Boolean).map(o=>({i:o.i,base:o._cu||null,data:strip(o)}));if(rows.length)await clWellResult(await clRpc('save_wells',{rows}))}if(S.bulk)delete S.bulk[k];return}
  if(k.startsWith('bulk:')){const ids=(S.bulk||{})[k]||[];for(let i=0;i<ids.length;i+=60){const rows=rowsForReq(ids.slice(i,i+60));if(rows.length)await clReqResult(await clRpc('save_requests',{rows}))}if(S.bulk)delete S.bulk[k];return}
  if(k.startsWith('wc:')){const i=k.slice(3);const c=wcs()[i];if(c)await clRpc('save_well_contacts',{rows:[{i:+i,data:c}]});return}
- if(k.startsWith('v:')){const v=vrs()[k.slice(2)];if(v)await clRpc('save_variations',{rows:[{rid:v.rid,data:v}]});return}
+ if(k.startsWith('v:')){await clVrPush(k.slice(2));return}
  if(k.startsWith('dr:')){const d=decls().find(x=>x.code===k.slice(3));if(d&&canDrill())await clRpc('save_declarations',{rows:[{code:d.code,well_i:d.i,data:d}]});return}
  if(k.startsWith('rc:')){const rid=k.slice(3),v=vrs()[rid];const b=await pGet('rc:'+rid);if(!v||!v.rcpt||!b)return;const r=await clFetch('/storage/v1/object/receipts/'+rcPath(rid,v.rcpt.t),{method:'POST',headers:{'Content-Type':v.rcpt.t,'x-upsert':'true'},body:b,timeout:120000});if(!r.ok&&r.status!==409){const e=new Error('upload_'+r.status);e.status=r.status;throw e}return}
  if(k.startsWith('ph:')){const hk=k.slice(3);for(const v of ['t','m','s','o']){const b=await pGet(hk+':'+v);if(!b)continue;const r=await clFetch('/storage/v1/object/inspection/'+phPath(hk,v),{method:'POST',headers:{'Content-Type':b.type||'image/jpeg','x-upsert':'true'},body:b,timeout:120000});if(!r.ok&&r.status!==409){const e=new Error('upload_'+r.status);e.status=r.status;throw e}}return}
@@ -4511,12 +4539,16 @@ function vrWa(v,k){const m={id:'vr'+v.rid+k,rid:v.rid,ph:v.snap.ph,text:vrMsg(v,
 /* ---- النوافذ ---- */
 function vrModal(title,body){const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="mbox vrm" role="dialog" aria-label="${esc(title)}"><div class="mhd"><h3>${title}</h3><button class="ibtn" data-mclose aria-label="إغلاق"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="mbd">${body}</div></div>`;return m}
 const vrClose=()=>{const m=$('#modal');m.hidden=true;m.innerHTML=''};
+/* 16/12: تنبيه لو مساحة حدود الأرض (اللي التحليل بيقيس جواها) بتفرق عن مساحة الطلب من خطاب جهة الولاية بأكتر من 2% · تنبيه بس، مساحة الطلب المسجلة مابتتغيرش */
+function landGap(v){const S=v&&v.sat,L=+(S&&S.land)||0,F=+(v&&v.snap&&v.snap.fed)||0;if(!L||!F)return '';const d=(L-F)/F*100;if(Math.abs(d)<=2)return '';
+ return `<div class="fld span2"><div class="note warn" style="margin:0">⚠ مساحة حدود الأرض في ملف الإحداثيات <b class="num">${vrFed(L)}</b> بتفرق عن مساحة الطلب من خطاب جهة الولاية <b class="num">${vrFed(F)}</b> بنسبة <b class="num" dir="ltr">${d>0?'+':''}${d.toFixed(1)}%</b> · التحليل بيقيس جوه الحدود بس، فراجع ملف الإحداثيات قبل الاحتساب · مساحة الطلب المسجلة مابتتغيرش</div></div>`}
 function vrHead(v){const s=v.snap;return `<div class="vrhd"><div><b>${esc(s.name)}</b><small>${vrWho(s.cat)} · ${esc(s.cat||'')} · ${esc(s.city)}</small></div><div class="kv vrkv"><div><span>رقم الطلب · الملف</span><b class="num">م ${v.rid}${s.file?' · '+esc(s.file):''}</b></div><div><span>نوع الترخيص</span><b>${esc(KL(s.kind))}${s.nw>1?' · '+s.nw+' آبار':''}</b></div><div><span>تاريخ تقديم الطلب</span><b>${fD(s.date)}</b></div><div><span>مساحة الأرض بالطلب</span><b class="num">${vrFed(s.fed)}</b></div></div></div>`}
 function vrReview(rid){const v=vrs()[rid];if(!v||!canVar())return;const s=v.snap;
  vrModal('مراجعة المتغيرات المكانية',`${vrHead(v)}
   ${v.back?`<div class="vlk" style="margin-bottom:10px"><span class="vlki">↩</span><div><b>معاد من المطالبة المالية لإعادة الاحتساب</b><small>${esc(v.back.rs)} · ${esc(v.back.by)} · ${fD(v.back.at.slice(0,10))}${v.back.amt?' · المطالبة الملغاة '+vrMoney(v.back.amt):''}</small></div></div>`:''}<div class="form vrform">
    <div class="fld span2"><div class="vrbasis"><div><span>بداية الفترة</span><b>${v.basis?esc(BAS_T[v.basis])+(basisDate(v).d?' · '+fD(basisDate(v).d):' · اكتب التاريخ تحت'):'اختارها تحت (تلقائي من أول صورة تُظهر زراعات لو ماتحددتش)'}</b></div><div><span>نهاية الفترة</span><b>تاريخ تقديم الطلب ${fD(s.date)}</b></div><div><span>المساحة</span><b>${v.sat&&v.sat.auto?vrFed(xpTot(v))+' متوسط من التحليل المختوم'+(xpL(v).length?' (شامل القطع الإضافية)':''):'من التحليل المختوم · لا تُكتب باليد'}</b></div></div></div>
    ${v.sat&&v.sat.auto?`<div class="fld span2"><div class="satdone"><div class="sdi">✓</div><div class="sdt"><b>تم التحليل المختوم${v.sat.ls&&!v.sat.ls.err?' والتأكيد بقمر Landsat':''}</b><small>${fD(v.sat.from)} ← ${fD(v.sat.to)} · متوسط المساحة المنزرعة ${vrFed(v.sat.avg)}${xpL(v).length?' للأرض الأصلية · الإجمالي بالقطع الإضافية '+vrFed(xpTot(v)):''} · ${v.sat.n} شهر صالح${(v.sat.seals||[]).length?' · '+v.sat.seals.length+' ختم رقمي':''} · ${esc(v.sat.by||'')} ${fD((v.sat.at||'').slice(0,10))}</small></div><div class="sdb"><button type="button" class="btn sm pri" data-satrep="${v.rid}">📄 التقرير الاحترافي</button><button type="button" class="btn sm" data-satjump>↓ تفاصيل التحليل</button></div></div></div>`:''}
+   ${landGap(v)}
    ${xpPanel(v)}
    ${fvPanel(v)}
    ${vxPanel(v)}
@@ -4569,7 +4601,7 @@ function vrSend(rid,none){const v=vrs()[rid];if(!v||!canVar())return;const g=id=
  const b=v.snap.date;if(!b)return toast('تاريخ تقديم الطلب غير مسجل');const rk=clmReady(Object.assign({},v,{to:b,from:null}));if(!rk.ok)return toast('شغّل التحليل المختوم أولاً: '+rk.t);
  Object.assign(v,{st:'claim',from:null,to:b,area:xpTot(v),nt,vby:me().n,vat:new Date().toISOString()});vrLog(v,`مراجعة المتغيرات: تحليل مختوم ${fD(v.sat.from)} ← ${fD(v.sat.to)} بمتوسط ${vrFed(xpTot(v))}${xpL(v).length?' (الأرض الأصلية + '+xpNames(xpL(v))+')':''} · التحويل لإصدار المطالبة المالية`);vrSave(v,'تحويل متغيرات للمطالبة');vrClose();toast('✓ تم التحويل لقسم التراخيص لإعداد المطالبة المالية');rerender();if(drawerOpen())renderDrawer()}
 function vrClaimModal(rid){const v=vrs()[rid];if(!v)return;if(!canIssue())return toast('إصدار المطالبة لمهندس المنظومة والأدمن فقط');if(v.st==='pay'||v.st==='paid')return toast('المطالبة صادرة · لا يمكن تعديلها · للأدمن: سحب وإعادة إصدار بنسخة جديدة');v.to=v.snap.date||v.to;v.from=clmFrom(v);const du=v.from?vrDur(v.from,v.to):null;const RD=clmReady(v,'issue');
- vrModal('إنهاء المطالبة المالية',`${vrHead(v)}
+ vrModal('إنهاء المطالبة المالية',`${vrHead(v)}${landGap(v).replace('class="fld span2"','style="margin:8px 0"')}
   <div class="vrsum"><div><span>فترة المتغيرات</span><b>${v.from?fD(v.from):'من أول صورة تُظهر زراعات'} ← ${fD(v.to)}</b><small>${du?vrDurT(du):'يُحدد من التحليل'}</small></div><div><span>متوسط المساحة</span><b>${v.sat?vrFed(xpTot(v)):'—'}</b><small>${v.sat?'من التحليل المختوم'+(xpL(v).length?' · شامل '+xpNames(xpL(v)):''):'بعد التحليل'}</small></div><div><span>كود المطالبة</span><b dir="ltr">${esc(v.cno||vrCno(rid))}</b><small>${v.st==='pay'?'صادرة '+fD((v.cat_at||'').slice(0,10)):'يُولَّد تلقائياً'}</small></div></div>
   <div class="form vrform"><div class="fld span2"><label for="vr-ph">رقم واتساب ${vrWho(v.snap.cat)} لإرسال المطالبة <span class="req">*</span></label><input class="inp num" id="vr-ph" dir="ltr" inputmode="tel" maxlength="13" value="${esc(v.snap.ph||'')}" placeholder="01xxxxxxxxx"><small class="muted">إشعار واتساب إلزامي · يُرسل نص المطالبة تلقائياً عند الإنهاء${v.snap.ph?'':' · لا يوجد رقم كامل محفوظ للطلب، اكتبه'}</small></div><div class="fld span2"><label for="vr-cnt">ملاحظات المطالبة</label><input class="inp" id="vr-cnt" value="${esc(v.cnt||'')}" placeholder="اختياري · تظهر في المطالبة المطبوعة"></div><input type="hidden" id="vr-amt" value=""></div>
   <div class="form vrform" style="margin-top:10px">${vxPanel(v)}</div>
@@ -4612,6 +4644,10 @@ function xpTot(v){const S=v&&v.sat;if(!S)return +(v&&v.area)||0;return satR2((+S
 function xpSeals(v){return [...((v.sat&&v.sat.seals)||[]),...xpL(v).flatMap(x=>(x.sat&&x.sat.seals)||[])]}
 const xpEd=v=>canVar()&&!['pay','paid','none'].includes(v.st);
 const xpNames=X=>X.map(x=>x.n).join(' و');
+/* 16/12: الجدول الشهري لكل قطعة اللي اتحسبت منه المساحة (الخام f والنهائي بعد العدالة x) · بيتبعت مع الإصدار والسيرفر يراجعه على الأختام ويعيد حساب مساحة كل بند، ويتحفظ في السجل الثابت */
+function clmMon(v){const FC=fairCfg();const P=[['main',v.sat,undefined],...xpL(v).map(x=>[x.k,x.sat,x.pts])];
+ return P.map(([k,S,pts])=>{const FM=!S||CLM_RAW||!FC.on?null:satFair(S,v.rid,pts).M;return {k,land:S?+S.land||0:0,fl:!!(FM&&FC.floor),seals:(S&&S.seals)||[],
+  m:((S&&S.months)||[]).map((x,i)=>({m:x.m,a:x.a||x.m+'-01',b:x.b||clMEnd(x.m),f:x.f==null?null:x.f,x:FM?(FM[i].fx==null?null:FM[i].fx):(x.f==null?null:x.f)}))}})}
 function clmPeriods(from,to){const P=[];const y0=+from.slice(0,4),y1=+to.slice(0,4);const pre=clISO(clD(SAT_REG)-864e5);
  for(let y=y0;y<=y1;y++){const a=y===y0?from:y+'-01-01',b=y===y1?to:y+'-12-31';if(a>b)continue;if(a<SAT_REG&&b>=SAT_REG){P.push([a,pre]);P.push([SAT_REG,b])}else P.push([a,b])}return P}
 function clmCalc(v,r,o){o=o||{};if(v&&!v.from){try{const f=clmFrom(v);if(f)v.from=f}catch(_){}}const q=CLM.q;const old=v.clm&&v.clm.from===v.from&&v.clm.to===v.to?v.clm.rows:null;
@@ -6954,7 +6990,7 @@ const canIssue=()=>{const u=me();return [0,1,2].includes(u.r)&&lvOf(u)!=='view'}
 const canAnalyze=()=>canIssue()||canVar();
 const canWithdraw=()=>{const u=me();return [0,1].includes(u.r)&&lvOf(u)!=='view'};
 const SEAL_ON=()=>!window.__satFetch&&clActive();
-const LEDGER_ERR={forbidden:'إصدار المطالبة لمهندس المنظومة والأدمن فقط',no_seal:'التحليل غير مختوم · أعد تشغيل التحليل',seal_mismatch:'الأختام لا تخص هذا الطلب',version_exists:'هذه النسخة صادرة بالفعل',bad_q:'المقنن المائي لا يطابق القانون',bad_row:'بيانات فترة غير صحيحة',bad_start:'بداية الفترات لا تطابق تاريخ البدء',gap:'فجوة بين الفترات',bad_end:'نهاية الفترات لا تطابق تاريخ النهاية',bad_days_rate:'الأيام أو السعر لا يطابق القانون',bad_amount_row:'مبلغ فترة لا يطابق الحساب',amount_mismatch:'الإجمالي لا يطابق حساب السيرفر',reason_required:'سبب السحب إلزامي',already_paid:'المطالبة مسددة ولا يمكن سحبها',not_issued:'المطالبة غير مسجلة في السجل الثابت'};
+const LEDGER_ERR={forbidden:'إصدار المطالبة لمهندس المنظومة والأدمن فقط',no_seal:'التحليل غير مختوم · أعد تشغيل التحليل',seal_mismatch:'الأختام لا تخص هذا الطلب',version_exists:'هذه النسخة صادرة بالفعل',bad_q:'المقنن المائي لا يطابق القانون',bad_row:'بيانات فترة غير صحيحة',bad_start:'بداية الفترات لا تطابق تاريخ البدء',gap:'فجوة بين الفترات',bad_end:'نهاية الفترات لا تطابق تاريخ النهاية',bad_days_rate:'الأيام أو السعر لا يطابق القانون',bad_amount_row:'مبلغ فترة لا يطابق الحساب',amount_mismatch:'الإجمالي لا يطابق حساب السيرفر',reason_required:'سبب السحب إلزامي',old_client:'نسخة المنظومة على الجهاز قديمة · حدّث الصفحة وأعد الإصدار',plot_unsealed:'تحليل إحدى القطع غير مختوم · أعد التحليل المختوم',seal_unused:'الأختام المرسلة لا تطابق القطع · أعد التحليل المختوم',bad_mon:'الجدول الشهري للتحليل ناقص · أعد التحليل المختوم',poly_changed:'حدود الأرض اتغيرت بعد التحليل · أعد التحليل المختوم على الحدود الحالية',month_not_sealed:'فيه شهر في الحساب مش موجود في التحليل المختوم · أعد التحليل',month_over_land:'مساحة شهر أكبر من مساحة الأرض · راجع الحدود وأعد التحليل',uncovered:'فترة في المطالبة مش متغطية بالتحليل المختوم · أعد التحليل',area_mismatch:'مساحة بند لا تطابق متوسط الشهور المختومة على السيرفر · أعد فتح المطالبة وأعد الإصدار',already_paid:'المطالبة مسددة ولا يمكن سحبها',not_issued:'المطالبة غير مسجلة في السجل الثابت'};
 const ledErr=e=>{const m=String(e&&e.message||e).split(':')[0];return LEDGER_ERR[m]||(/function .* does not exist|Could not find the function/i.test(String(e&&e.message))?'لم يتم تشغيل تحديث SQL رقم 17 على السحابة بعد':String(e&&e.message||e))};
 
 /* ---------- استدعاء دالة الأقمار الصناعية ---------- */
@@ -7140,7 +7176,7 @@ async function vrClaimOk(rid){const v=vrs()[rid];if(!v||!canIssue())return toast
  v.to=v.snap.date||v.to;v.from=clmFrom(v);const k=clmReady(v,'issue');if(!k.ok)return toast(k.t);const r=findReq(rid);const C=clmCalc(v,r);if(C.rows.some(x=>!(x.ar>=0)))return toast('تعذر الاحتساب: مساحة غير صالحة في إحدى الفترات');const amt=C.grand;if(!(amt>0))return toast('لا توجد زراعات محسوبة في الفترة · لا مطالبة');
  const ph=($('#vr-ph').value||'').replace(/\D/g,'');if(!waNum(ph)){$('#vr-ph').focus();return toast('رقم واتساب صحيح إلزامي لإرسال المطالبة (01xxxxxxxxx)')}if(!fairDupOK(v))return;
  try{C.fair=fairSum(v,r)}catch(_){}const cno=v.cno||vrCno(rid);const ver=(v.ver||0)+1;const b=$('[data-vrclaimok]');if(b){b.disabled=true;b.textContent='جارٍ التسجيل في السجل الثابت…'}
- let led=null;if(SEAL_ON()){try{const x=await clRpc('claim_issue',{p_rid:+rid,p_cno:cno,p_ver:ver,p_amt:amt,p_vc:C.vc,p_seals:xpSeals(v),p_calc:{q:C.q,from:C.from,to:C.to,basis:v.basis,bsrc:basisDate(v).src,bdate:basisDate(v).src==='man'?basisDate(v).d:null,bref:basisDate(v).ref||null,rows:C.rows.map(o=>Object.assign({a:o.a,b:o.b,ar:o.ar,d:o.d,rate:o.rate,amt:o.amt},o.pa?{pa:o.pa}:{})),...(C.xp?{xp:C.xp.map(x=>({k:x.k,n:x.n,fed:x.fed,d:x.d}))}:{})}});led={id:x.id,h:x.h,at:x.at,ver}}
+ let led=null;if(SEAL_ON()){try{const x=await clRpc('claim_issue',{p_rid:+rid,p_cno:cno,p_ver:ver,p_amt:amt,p_vc:C.vc,p_seals:xpSeals(v),p_calc:{q:C.q,from:C.from,to:C.to,basis:v.basis,bsrc:basisDate(v).src,bdate:basisDate(v).src==='man'?basisDate(v).d:null,bref:basisDate(v).ref||null,rows:C.rows.map(o=>Object.assign({a:o.a,b:o.b,ar:o.ar,d:o.d,rate:o.rate,amt:o.amt},o.pa?{pa:o.pa}:{})),...(C.xp?{xp:C.xp.map(x=>({k:x.k,n:x.n,fed:x.fed,d:x.d}))}:{}),mon:clmMon(v)}});led={id:x.id,h:x.h,at:x.at,ver}}
   catch(e){if(b){b.disabled=false;b.textContent='إنهاء المطالبة وإرسال إشعار واتساب'}return toast('⛔ لم تصدر المطالبة: '+ledErr(e))}}
  C.led=led;C.seals=xpSeals(v);C.ver=ver;v.snap.ph=ph;
  Object.assign(v,{st:'pay',fairv:2,amt:+amt.toFixed(2),clm:C,cnt:($('#vr-cnt').value||'').trim(),cno,ver,led,cby:me().n,cat_at:new Date().toISOString()});
@@ -11150,7 +11186,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.16-1350';
+const APP_VER='2026.12.17-0045';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

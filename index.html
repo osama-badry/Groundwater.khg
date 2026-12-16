@@ -4675,9 +4675,12 @@ window.clmPrev=clmPrev;
 /* إظهار/إخفاء رمز QR على المطالبة المطبوعة (16/12) · اختيار محفوظ على الجهاز، الافتراضي ظاهر */
 const clmQrOn=()=>{try{return localStorage.getItem('gw_clmqr')!=='0'}catch(_){return true}};
 document.addEventListener('change',e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-clmqr]'))return;try{localStorage.setItem('gw_clmqr',el.checked?'1':'0')}catch(_){}const p=document.getElementById('print');if(p)p.classList.toggle('noqr',!el.checked);toast(el.checked?'رمز QR ظاهر على المطالبة':'رمز QR مخفي من المطالبة')});
+/* إظهار/إخفاء سطر الحقوق في المطالبة وورقة المتوسط السنوي المرفقة (16/12) · محفوظ على الجهاز، الافتراضي ظاهر */
+const clmCrOn=()=>{try{return localStorage.getItem('gw_clmcr')!=='0'}catch(_){return true}};
+document.addEventListener('change',e=>{const el=e.target;if(!el||!el.matches||!el.matches('[data-clmcr]'))return;try{localStorage.setItem('gw_clmcr',el.checked?'1':'0')}catch(_){}const p=document.getElementById('print');if(p)p.classList.toggle('nocr',!el.checked);toast(el.checked?'سطر الحقوق ظاهر على المطالبة والمرفق':'سطر الحقوق مخفي من المطالبة والمرفق')});
 function clmPrint(rid,C){const v=vrs()[rid];if(!v)return toast('تعذر العثور على المطالبة');if(!v.from){try{const f=clmFrom(v);if(f)v.from=f}catch(_){}}if(!v.from||!v.to)return toast('حدد فترة المخالفة (من / إلى) أولاً');const r=findReq(+rid)||{id:+rid};try{C=C||v.clm||clmCalc(v,r);let p=$('#print');if(!p){p=document.createElement('div');p.id='print';document.body.appendChild(p)}
- p.innerHTML=`<div class="prbar"><b>المطالبة المالية · ${esc(v.snap.name)}</b>${v.clm?'':'<span class="tag" style="background:var(--warn);color:#fff">معاينة قبل الإصدار</span>'}<span style="flex:1"></span><label class="clqrt" title="إظهار أو إخفاء رمز QR للتحقق على المطالبة المطبوعة"><input type="checkbox" data-clmqr${clmQrOn()?' checked':''}> رمز QR</label><button class="btn pri" data-drprint>طباعة / حفظ PDF</button><button class="btn" data-drclose>إغلاق</button></div><div class="prwrap">${clmPage(v,r,C).replace(/ · /g,'<span class="csep"></span>')}</div>`;
- clmArab(p.querySelector('.clmpg'));p.classList.toggle('noqr',!clmQrOn());
+ p.innerHTML=`<div class="prbar"><b>المطالبة المالية · ${esc(v.snap.name)}</b>${v.clm?'':'<span class="tag" style="background:var(--warn);color:#fff">معاينة قبل الإصدار</span>'}<span style="flex:1"></span><label class="clqrt" title="إظهار أو إخفاء رمز QR للتحقق على المطالبة المطبوعة"><input type="checkbox" data-clmqr${clmQrOn()?' checked':''}> رمز QR</label><label class="clqrt" title="إظهار أو إخفاء سطر الحقوق في المطالبة وورقة المتوسط السنوي"><input type="checkbox" data-clmcr${clmCrOn()?' checked':''}> الحقوق</label><button class="btn pri" data-drprint>طباعة / حفظ PDF</button><button class="btn" data-drclose>إغلاق</button></div><div class="prwrap">${clmPage(v,r,C).replace(/ · /g,'<span class="csep"></span>')}</div>`;
+ clmArab(p.querySelector('.clmpg'));p.classList.toggle('noqr',!clmQrOn());p.classList.toggle('nocr',!clmCrOn());
 
  p.hidden=false;document.body.classList.add('pon')
  }catch(e){console.error(e);toast('تعذر عرض المطالبة: '+(e&&e.message||e))}}
@@ -11068,7 +11071,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.16-0947';
+const APP_VER='2026.12.16-0957';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -13029,7 +13032,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .a4 .note:not(.warn):not(.bad):not(.ok){background:#f6f8f8;color:#1A2326;border:1px solid #d5dfdd;border-inline-start:3px solid #B08A2E}
 .a4.clmavg table.saty.cavy td.yc.yc{white-space:nowrap!important}
 .a4.clmavg .cavy th:first-child{width:45%}
-#print.noqr .clmpg .cqr{display:none!important}
+#print.noqr .clmpg .cqr{display:none!important}#print.nocr .clmpg:not(.mrpg) .clft .cr{display:none!important}
 .prbar .clqrt{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.92rem;cursor:pointer;user-select:none;padding:4px 10px;border-radius:9px;background:rgb(255 255 255/.12)}
 .prbar .clqrt input{width:18px;height:18px;accent-color:#DDB45C;margin:0}
 @media print{.prbar .clqrt{display:none}}

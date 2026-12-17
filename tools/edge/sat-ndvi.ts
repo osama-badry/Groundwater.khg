@@ -171,6 +171,7 @@ if(!N.length)return{si:[0],nd:[0],bare:[0],dataMask:[0]};var bare=med(N)<0.2?1:0
     // 4) الإحصاء الشهري بالشهور الميلادية:
     //    الشهر الأول والأخير يُحسبان من/حتى التاريخ المحدد فقط، ويناير 2023 يُقسم عند تاريخ بدء العمل باللائحة التنفيذية (6 يناير 2023 افتراضياً، أو ما يرسله التطبيق في reg)
     const lat = ring[0][1], rx = RES / (111320 * Math.cos(lat * Math.PI / 180)), ry = RES / 110540;
+    const PWQ = Number(b.pw) === 1 && Number(b.v) >= 6; // 17/12: التطبيق الجديد بيطلب وزن بكسلات الحدود بنسبة الجزء اللي جوه الأرض
     const REG = typeof b.reg === "string" && /^2023-01-(0[5-9]|1[0-9]|2[0-9])$/.test(b.reg) ? b.reg : "2023-01-06";
     const pad = (n: number) => String(n).padStart(2, "0");
     const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -190,7 +191,7 @@ if(!N.length)return{si:[0],nd:[0],bare:[0],dataMask:[0]};var bare=med(N)<0.2?1:0
     const sealIt = async (payload: Record<string, unknown>, mode_: string) => {
       if (b.seal && Number.isFinite(Number(b.rid))) {
         try {
-          const reqd = { rid: Number(b.rid), poly: b.poly, from, to, mode: mode_, reg: REG, fair: b.fair === true, sensor: LS ? "landsat" : "sentinel2" };
+          const reqd = { rid: Number(b.rid), poly: b.poly, from, to, mode: mode_, reg: REG, fair: b.fair === true, sensor: LS ? "landsat" : "sentinel2", ...(PWQ ? { pw: 1 } : {}) };
           const body = JSON.stringify(payload), h = await sha256(JSON.stringify(reqd) + "|" + body);
           const { data: u } = await sb.auth.getUser();
           const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -203,7 +204,7 @@ if(!N.length)return{si:[0],nd:[0],bare:[0],dataMask:[0]};var bare=med(N)<0.2?1:0
     };
     // 4-أ) المحرك v6 لكل بكسل 10 م (التحليلات الجديدة من 2017): MSAVI≥0.18 و NDVI≥0.22 · أو ري مستمر · أو بستان صغير · أو أرض مروية داكنة (SWIR2) · أو زراعة حديثة من أول شهر
     if (Number(b.v) >= 6 && !LS && !L1C && from >= "2017-01-01") {
-      const r6 = await runV6(t, ring, segs);
+      const r6 = await runV6(t, ring, segs, PWQ);
       const p6: Record<string, unknown> = { ok: true, sensor: "sentinel2", coll: "l2a", thr: 0.18, mode: "trees", method: "v6", fair: b.fair === true ? 1 : 0, base: null, months: r6.months, px6: r6.px6, pu: r6.pu };
       return json(await sealIt(p6, "v6"));
     }

@@ -6229,7 +6229,7 @@ const DCV={};
 function dcVarBtn(x,k){if(!x||!x.M)return '';const S=x.var;const J=DCV[k];if(J)return `<div class="dcvarx"><div class="filters"><button class="btn sm" disabled>📊 جارٍ حساب تقرير المساحات المنزرعة…</button><small class="muted">التحليل شغال في الخلفية · تقدر تتنقل في المنظومة والتحديث التلقائي متوقف لحد ما يخلص</small></div><div class="dcvarb" data-dcvarp="${k}"><div class="satld"><i></i>${J.msg||'جارٍ البدء…'}</div></div></div>`;
  return `<div class="dcvarx"><div class="filters"><button class="btn sm ${S?'':'pri'}" data-dcvar="${k}">📊 ${S?'إعادة حساب':'احسب'} تقرير المساحات المنزرعة الشهري</button>${S?`<button class="btn sm pri" data-dcvarrep="${k}">📄 تقرير المساحات المنزرعة · طباعة / PDF</button>${S.age?`<button class="btn sm" data-dcvarage="${k}">🌱 تقرير عمر الزراعات الشهري</button>`:''}`:''}<small class="muted">نفس تقرير قسم المتغيرات: شهرياً من أول زراعات منذ 2016 حتى ${k==='tool'?'اليوم':'تاريخ تقديم الطلب'} · Sentinel-2 + تأكيد Landsat${k==='tool'?'':' · مختوم'}</small></div><div class="dcvarb">${S?`<div class="satdone"><div class="sdi">✓</div><div class="sdt"><b>متوسط المساحة المنزرعة ${S.avg.toLocaleString('en-US')} فدان · أقصى ${S.max.toLocaleString('en-US')} فدان</b><small>${fD(S.from)} ← ${fD(S.to)} · ${S.n} شهر صالح${S.avgT!=null?' · أشجار دائمة '+S.avgT+' / موسمي '+S.avgS+' فدان':''}${(S.seals||[]).length?' · '+S.seals.length+' ختم رقمي':''}${S.ls&&!S.ls.err?' · مؤكد بقمر Landsat':''} · ${esc(S.by||'')} ${fD((S.at||'').slice(0,10))}</small></div></div>`:''}</div></div>`}
 async function dcVarCalc(poly,to,rid,prog){const A=polyM2(poly),land=satFed(A);const from0=SAT_AUTO_FROM;const seal=!!rid&&SEAL_ON();const CH=yrChunks(from0,to);const M0=[],SE=[],TH=[],BS=[],P6=[];let md='trees',meth='v3';
- const PX=satPre(CH,c=>({poly,from:c[0],to:c[1],reg:SAT_REG,v:6,mode:'auto',fair:!!fairCfg().on,seal,rid:rid?+rid:undefined}));
+ const PX=satPre(CH,c=>({poly,from:c[0],to:c[1],reg:SAT_REG,v:6,pw:1,mode:'auto',fair:!!fairCfg().on,seal,rid:rid?+rid:undefined}));
  for(let k=0;k<CH.length;k++){prog(`Sentinel-2 · سنة ${CH[k][0].slice(0,4)} (${k+1} من ${CH.length}) · تحليل كل بكسل 10 م شهرياً…`);
   const x=await PX[k];if(seal&&!x.seal)throw new Error('seal_fail:'+(x.seal_err||''));
   M0.push(...x.months);if(x.seal)SE.push(x.seal);TH.push(x.thr);if(x.base!=null)BS.push(x.base);md=x.mode||md;if(x.method==='v2')meth='v2';if(x.method==='v6')meth='v6';P6.push(x.px6||{seg:x.months.length})}
@@ -7002,13 +7002,27 @@ async function satCall(body,timeout){const SF=window.__satFetch||clFetch;let las
    1) الاستكمال: بكسل ثبت إنه بستان/أشجار في شهر لاحق، يتحسب منزرع في الشهور اللي قبله اللي كان فيها ري مستمر من بداية السلسلة دي (الشجر الصغير كان موجود ومروي)، ويقف عند شهرين صالحين متتاليين بلا ري ولا زراعة
    2) العمر: لكل بكسل منزرع حالياً أول شهر في سلسلة الزراعة/الري المتصلة الحالية = تاريخ بدء الزراعة */
 /* شبكة بكسلات المحرك v6 نفسها (UTM 36N · 10 م · نفس حساب sat-v6.ts) عشان نعرف مكان كل بكسل: للخرائط ولحساب هامش حواف الزراعة */
-function satGrid(P){try{if(!P||P.length<3)return null;const U=P.map(p=>wbrUTM(+p[0],+p[1],36,false));const xs=U.map(u=>u[0]),ys=U.map(u=>u[1]);
+/* 17/12 (قرار المستخدم): بكسل الحدود بيتحسب بنسبة الجزء اللي جوه الأرض بدل مركزه · نفس pxWeights في sat-v6.ts حرفياً
+   الخلايا اللي حدود الأرض بتعدي عليها بتتقص بالضبط، والباقي بمركزه · q = الوزن 1..255 (255 = بكسل كامل) · التحليلات المختومة قبل كده (بدون wv) بتفضل بالمركز زي ما اتختمت */
+function pxEdgeCells(U,x0,y1,W,H,B){const n=U.length;for(let i=0,j=n-1;i<n;j=i++){const ax=U[j][0],ay=U[j][1],bx=U[i][0],by=U[i][1],st=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/0.5));
+  for(let s=0;s<=st;s++){const t=s/st,cx=Math.floor((ax+(bx-ax)*t-x0)/10),cy=Math.floor((y1-(ay+(by-ay)*t))/10);if(cx>=0&&cy>=0&&cx<W&&cy<H)B[cy*W+cx]=1}}return B}
+function pxInU(U,x,y){let c=false;for(let i=0,j=U.length-1;i<U.length;j=i++){const [xi,yi]=U[i],[xj,yj]=U[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function pxWeights(U,x0,y1,W,H){const B=pxEdgeCells(U,x0,y1,W,H,new Uint8Array(W*H));
+ const clip=(Q,f)=>{const o=[];for(let i=0;i<Q.length;i++){const a=Q[i],b=Q[(i+1)%Q.length],fa=f(a),fb=f(b);if(fa>=0)o.push(a);if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return o};
+ const inn=[],q=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=y*W+x;if(!B[g]){if(pxInU(U,x0+(x+0.5)*10,y1-(y+0.5)*10)){inn.push(g);q.push(255)}continue}
+  const X0=x0+x*10,X1=X0+10,Y1=y1-y*10,Y0=Y1-10;let Q=U.slice();Q=clip(Q,p=>p[0]-X0);if(Q.length)Q=clip(Q,p=>X1-p[0]);if(Q.length)Q=clip(Q,p=>p[1]-Y0);if(Q.length)Q=clip(Q,p=>Y1-p[1]);
+  let a=0;for(let i=0;i<Q.length;i++){const u=Q[i],v=Q[(i+1)%Q.length];a+=u[0]*v[1]-v[0]*u[1]}const w=Math.min(1,Math.abs(a)/200);if(w>=0.002){inn.push(g);q.push(Math.max(1,Math.min(255,Math.round(w*255))))}}
+ return {inn,q,B}}
+function satGrid(P,wv){try{if(!P||P.length<3)return null;const U=P.map(p=>wbrUTM(+p[0],+p[1],36,false));const xs=U.map(u=>u[0]),ys=U.map(u=>u[1]);
  const x0=Math.floor(Math.min(...xs)/10)*10-20,x1=Math.ceil(Math.max(...xs)/10)*10+20,y0=Math.floor(Math.min(...ys)/10)*10-20,y1=Math.ceil(Math.max(...ys)/10)*10+20;const w=Math.round((x1-x0)/10),h=Math.round((y1-y0)/10);if(w*h>400000)return null;
- const ins=(x,y)=>{let c=false;for(let i=0,j=U.length-1;i<U.length;j=i++){const [xi,yi]=U[i],[xj,yj]=U[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
- const inn=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(ins(x0+(x+0.5)*10,y1-(y+0.5)*10))inn.push(y*w+x);return {w,h,x0,y1,U,inn}}catch(_){return null}}
+ if(wv){const R=pxWeights(U,x0,y1,w,h);return {w,h,x0,y1,U,inn:R.inn,q:R.q,wv:1}}
+ const inn=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pxInU(U,x0+(x+0.5)*10,y1-(y+0.5)*10))inn.push(y*w+x);return {w,h,x0,y1,U,inn}}catch(_){return null}}
 const b64u8=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(s)};
 const u8b64=b=>{const t=atob(b),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u};
 function satV6Post(M0,P6,orch,poly,BX){try{const p0=P6.find(p=>p&&p.c);if(!p0)return null;const n=p0.n,T=M0.length;if(!n||P6.some(p=>p&&p.c&&p.n!==n))return null;
+ /* وزن كل بكسل (17/12): نسبة مساحته جوه حدود الأرض من المحرك · تحليل قديم بدون أوزان = كل بكسل 1 (بالمركز) */
+ const WV=!!p0.wv;if(P6.some(p=>p&&p.c&&(!!p.wv!==WV||(WV&&p.wq!==p0.wq))))return null;const WT=new Float64Array(n).fill(1);if(WV){const u=u8b64(p0.wq||'');if(u.length!==n)return null;for(let j=0;j<n;j++)WT[j]=u[j]/255}
+ let WS=0;for(let j=0;j<n;j++)WS+=WT[j];
  const C=new Uint8Array(n*T);let off=0;for(const p of P6){const sg=(p&&p.seg)||0;if(p&&p.c){const b=atob(p.c);for(let j=0;j<n;j++)for(let k=0;k<sg;k++)C[j*T+off+k]=b.charCodeAt(j*sg+k)}off+=sg}if(off!==T)return null;
  /* تراب مبلول ≠ زرع (قرار المستخدم 6/12): بكسل منزرع بإشارة رطوبة/SWIR2 بس (bit5 من المحرك) يتحسب زرع فقط لو
     (أ) اتأكد بغطاء نباتي في نفس البكسل خلال 12 شهر بعدها، أو (ب) جزء من سلسلة مستمرة ≥ 6 شهور صالحة (بستان بالتنقيط).
@@ -7020,54 +7034,60 @@ function satV6Post(M0,P6,orch,poly,BX){try{const p0=P6.find(p=>p&&p.c);if(!p0)re
  const CU=new Uint8Array(n*T),PER=new Uint8Array(n*T);let nbf=0;
  for(let j=0;j<n;j++){const o=j*T;for(let k=0;k<T;k++){const c=C[o+k];if(c&1)CU[o+k]=1;if(c&4)PER[o+k]=1}
   for(let k=1;k<T;k++){if(!PER[o+k]||PER[o+k-1])continue;let none=0;
-   for(let q=k-1;q>=0;q--){const c=C[o+q];if(!(c&8))continue;if(CU[o+q]){none=0;continue}if(c&2){CU[o+q]=2;PER[o+q]=1;nbf++;none=0;continue}if(++none>=2)break}}}
+   for(let q=k-1;q>=0;q--){const c=C[o+q];if(!(c&8))continue;if(CU[o+q]){none=0;continue}if(c&2){CU[o+q]=2;PER[o+q]=1;nbf+=WT[j];none=0;continue}if(++none>=2)break}}}
  /* بستان مؤكد من صورة عالية الدقة بتاريخها: من الشهر ده البكسل اللي فيه علامة ري مستمرة يتحسب بستان */
- let noc=0;if(orch&&orch.d){const om=orch.d.slice(0,7);for(let k=0;k<T;k++){if(M0[k].m<om)continue;for(let j=0;j<n;j++){const q=j*T+k,c=C[q];if((c&8)&&(c&2)&&!CU[q]){CU[q]=3;PER[q]=1;noc++}}}}
+ let noc=0;if(orch&&orch.d){const om=orch.d.slice(0,7);for(let k=0;k<T;k++){if(M0[k].m<om)continue;for(let j=0;j<n;j++){const q=j*T+k,c=C[q];if((c&8)&&(c&2)&&!CU[q]){CU[q]=3;PER[q]=1;noc+=WT[j]}}}}
  /* عمر الزراعة لكل شهر: لكل بكسل منزرع = الشهور من بداية سلسلة الزراعة المتصلة (الري بين المواسم يحافظ على السلسلة · شهران صالحان بلا زراعة ولا ري يقطعانها) */
  let s0_=0;while(s0_<T-1&&![...Array(n).keys()].some(j=>C[j*T+s0_]&8))s0_++;
  const AG=M0.map(()=>({b:[0,0,0,0,0],o:0,sum:0,cnt:0,nv:0}));
- for(let j=0;j<n;j++){const o=j*T;let rs=-1,none=0;for(let k=0;k<T;k++){const c=C[o+k];if(!(c&8))continue;AG[k].nv++;
-   if(CU[o+k]){if(rs<0)rs=k;none=0;const old=rs<=s0_;if(old){AG[k].o++;continue}const a=mDiff(M0[rs].m,M0[k].m);AG[k].b[a<6?0:a<12?1:a<36?2:a<60?3:4]++;AG[k].sum+=a;AG[k].cnt++}
+ for(let j=0;j<n;j++){const o=j*T,wj=WT[j];let rs=-1,none=0;for(let k=0;k<T;k++){const c=C[o+k];if(!(c&8))continue;AG[k].nv+=wj;
+   if(CU[o+k]){if(rs<0)rs=k;none=0;const old=rs<=s0_;if(old){AG[k].o+=wj;continue}const a=mDiff(M0[rs].m,M0[k].m);AG[k].b[a<6?0:a<12?1:a<36?2:a<60?3:4]+=wj;AG[k].sum+=a*wj;AG[k].cnt+=wj}
    else if(c&2)none=0;else if(++none>=2){rs=-1;none=0}}}
  AG.forEach((g,k)=>{const x=M0[k];if(!x||x.frac==null||!g.nv)return;x.ag={b:g.b.map(v=>v/g.nv),o:g.o/g.nv,avg:g.cnt?+(g.sum/g.cnt).toFixed(1):null}});
  /* المساحة الشهرية بعد الاستكمال + أرض مستصلحة تحت الري (قرار المستخدم 7/12: الري المستمر ≥ 6 شهور يدخل المساحة لأنه استهلاك مياه، ويُبيَّن منفصلاً = منزرع بدون غطاء نباتي مؤكد في الشهر) + مدى المساحة: هامش الحواف = كل حافة بين بكسل منزرع وغير منزرع × 10 م × 5 م (نص بكسل) */
- const GD=satGrid(poly),GOK=GD&&GD.inn.length===n;let pos=null;if(GOK){pos=new Int32Array(GD.w*GD.h).fill(-1);GD.inn.forEach((g,j)=>pos[g]=j)}
- /* بوكسات المعاينة: كل بكسل مركزه جوه بوكس بيتبع البوكس ده بس (أول بوكس لو اتداخلوا) · مساحة البوكس جوه القطعة دي = عدد بكسلاته × 10×10 م */
- const BXa=GOK&&Array.isArray(BX)?BX.filter(b=>fldHasB(b)&&+b.f>0&&+b.bf>0):[];let BXI=null,BXS=null,nBO=n;const DAY_=864e5;
- if(BXa.length){BXI=new Int16Array(n).fill(-1);const BU=BXa.map(b=>b.pts.map(p=>wbrUTM(+p[0],+p[1],36,false)));
-  const insU=(U,x,y)=>{let c=false;for(let i=0,j=U.length-1;i<U.length;j=i++){const [xi,yi]=U[i],[xj,yj]=U[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
-  for(let j=0;j<n;j++){const g=GD.inn[j],cx=GD.x0+((g%GD.w)+0.5)*10,cy=GD.y1-(((g/GD.w)|0)+0.5)*10;for(let b=0;b<BU.length;b++)if(insU(BU[b],cx,cy)){BXI[j]=b;break}}
-  BXS=BXa.map((b,i)=>{let nb=0;for(let j=0;j<n;j++)if(BXI[j]===i)nb++;return {b,nb,q:Math.min(1,+b.f/+b.bf),p:Date.parse(fldPlant(b)+'T00:00:00Z'),d:Date.parse(b.d+'T00:00:00Z'),low:0,stop:null}});
-  nBO=n-BXS.reduce((a,o)=>a+o.nb,0);M0.forEach(x=>{if(x)x.bxa=1});if(!BXS.some(o=>o.nb))BXS=null}
- for(let k=0;k<T;k++){const x=M0[k];if(!x||x.frac==null)continue;let nv=0,nc=0,nt=0,nb=0,nwt=0,nnw=0,ng=0,ed=0;for(let j=0;j<n;j++){const c=C[j*T+k];if(!(c&8))continue;nv++;if(c&18)nwt++;const u=CU[j*T+k];if(u){nc++;if((c&1)&&!(c&32))ng++;if(PER[j*T+k])nt++;if(u===2)nb++;if(c&16)nnw++;
-   if(GOK){const g=GD.inn[j],gx=g%GD.w,gy=(g/GD.w)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=gx+dx,yy=gy+dy;const q=xx>=0&&yy>=0&&xx<GD.w&&yy<GD.h?pos[yy*GD.w+xx]:-1;if(q<0||!CU[q*T+k])ed++}}}}
-  if(nv){x.frac=nc/nv;x.tree=nt/nv;x.sea=(nc-nt)/nv;x.wet=nwt/nv;if(x.nw!=null)x.nw=nnw/nv;if(nb)x.bf=nb/nv;x.gr=ng/nv;if(GOK)x.ed=ed*(n/nv)}
+ const GD=satGrid(poly,WV),GOK=GD&&GD.inn.length===n;let pos=null;if(GOK){pos=new Int32Array(GD.w*GD.h).fill(-1);GD.inn.forEach((g,j)=>pos[g]=j)}
+ /* بوكسات المعاينة: كل بكسل بيتبع البوكس اللي مركزه جواه (أول بوكس لو اتداخلوا) · من 17/12 (تحليل بأوزان): بكسل على حدود الأرض أو حدود بوكس بيتقسم بنقط كل 1 م
+   بين البوكسات وبره البوكسات حسب الجزء اللي جوه الأرض، فكل جزء من البكسل بيتحسب مرة واحدة ومجموع أجزاؤه = وزنه · مساحة البوكس جوه القطعة دي = مجموع أوزان بكسلاته × 10×10 م */
+ const BXa=GOK&&Array.isArray(BX)?BX.filter(b=>fldHasB(b)&&+b.f>0&&+b.bf>0):[];let BXL=null,BXS=null,nBO=WS;const DAY_=864e5;
+ if(BXa.length){BXL=new Array(n).fill(null);const BU=BXa.map(b=>b.pts.map(p=>wbrUTM(+p[0],+p[1],36,false)));
+  const BB=WV?new Uint8Array(GD.w*GD.h):null;if(BB)BU.forEach(U=>pxEdgeCells(U,GD.x0,GD.y1,GD.w,GD.h,BB));
+  for(let j=0;j<n;j++){const g=GD.inn[j],gx=g%GD.w,gy=(g/GD.w)|0,cx=GD.x0+(gx+0.5)*10,cy=GD.y1-(gy+0.5)*10;
+   if(WV&&(WT[j]<1||BB[g])){const cnt=new Array(BU.length).fill(0);let nl=0;
+    for(let a=0;a<10;a++)for(let b=0;b<10;b++){const px=GD.x0+gx*10+a+0.5,py=GD.y1-gy*10-b-0.5;if(WT[j]<1&&!pxInU(GD.U,px,py))continue;nl++;for(let q=0;q<BU.length;q++)if(pxInU(BU[q],px,py)){cnt[q]++;break}}
+    if(nl){const L=[];cnt.forEach((c,q)=>{if(c)L.push([q,WT[j]*c/nl])});if(L.length)BXL[j]=L;continue}}
+   for(let q=0;q<BU.length;q++)if(pxInU(BU[q],cx,cy)){BXL[j]=[[q,WT[j]]];break}}
+  BXS=BXa.map((b,i)=>{let nb=0;for(let j=0;j<n;j++){const L=BXL[j];if(L)for(const [q,sh] of L)if(q===i)nb+=sh}return {b,nb,q:Math.min(1,+b.f/+b.bf),p:Date.parse(fldPlant(b)+'T00:00:00Z'),d:Date.parse(b.d+'T00:00:00Z'),low:0,stop:null}});
+  nBO=WS-BXS.reduce((a,o)=>a+o.nb,0);M0.forEach(x=>{if(x)x.bxa=1});if(!BXS.some(o=>o.nb>1e-9))BXS=null}
+ for(let k=0;k<T;k++){const x=M0[k];if(!x||x.frac==null)continue;let nv=0,nc=0,nt=0,nb=0,nwt=0,nnw=0,ng=0,ed=0;for(let j=0;j<n;j++){const c=C[j*T+k];if(!(c&8))continue;const wj=WT[j];nv+=wj;if(c&18)nwt+=wj;const u=CU[j*T+k];if(u){nc+=wj;if((c&1)&&!(c&32))ng+=wj;if(PER[j*T+k])nt+=wj;if(u===2)nb+=wj;if(c&16)nnw+=wj;
+   if(GOK){const g=GD.inn[j],gx=g%GD.w,gy=(g/GD.w)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=gx+dx,yy=gy+dy;const q=xx>=0&&yy>=0&&xx<GD.w&&yy<GD.h?pos[yy*GD.w+xx]:-1;if(q<0||!CU[q*T+k])ed+=wj}}}}
+  if(nv){x.frac=nc/nv;x.tree=nt/nv;x.sea=(nc-nt)/nv;x.wet=nwt/nv;if(x.nw!=null)x.nw=nnw/nv;if(nb)x.bf=nb/nv;x.gr=ng/nv;if(GOK)x.ed=ed*(WS/nv)}
   if(BXS&&nv){const K=BXS.length,bv=new Array(K).fill(0),bc=bv.slice(),bt=bv.slice(),bg=bv.slice();let vO=0,cO=0,tO=0,gO=0;
-   for(let j=0;j<n;j++){const c=C[j*T+k];if(!(c&8))continue;const u=CU[j*T+k],b=BXI[j],t_=u&&PER[j*T+k]?1:0,g_=u&&(c&1)&&!(c&32)?1:0;if(b<0){vO++;if(u)cO++;tO+=t_;gO+=g_}else{bv[b]++;if(u)bc[b]++;bt[b]+=t_;bg[b]+=g_}}
+   for(let j=0;j<n;j++){const c=C[j*T+k];if(!(c&8))continue;const u=CU[j*T+k],L=BXL[j],t_=u&&PER[j*T+k]?1:0,g_=u&&(c&1)&&!(c&32)?1:0;let wo=WT[j];
+    if(L)for(const [b,sh] of L){wo-=sh;bv[b]+=sh;if(u)bc[b]+=sh;bt[b]+=t_*sh;bg[b]+=g_*sh}if(wo>1e-9){vO+=wo;if(u)cO+=wo;tO+=t_*wo;gO+=g_*wo}}
    const rt=(a,v,fb)=>v?a/v:fb,F0=nc/nv,T0=nt/nv,G0=ng/nv;
    const s_=Date.parse((x.a||(x.m+'-01'))+'T00:00:00Z'),e_=Date.parse((x.b||(x.m+'-'+String(new Date(Date.UTC(+x.m.slice(0,4),+x.m.slice(5,7),0)).getUTCDate()).padStart(2,'0')))+'T00:00:00Z'),nd_=(e_-s_)/DAY_+1;
-   let fr_=rt(cO,vO,F0)*nBO/n,tr_=rt(tO,vO,T0)*nBO/n,gr_=rt(gO,vO,G0)*nBO/n,fd_=0,up=false;
-   BXS.forEach((o,b)=>{const w=o.nb/n;if(!w)return;const sB=rt(bc[b],bv[b],F0)*w,tB=rt(bt[b],bv[b],T0)*w,gB=rt(bg[b],bv[b],G0)*w;
+   let fr_=rt(cO,vO,F0)*nBO/WS,tr_=rt(tO,vO,T0)*nBO/WS,gr_=rt(gO,vO,G0)*nBO/WS,fd_=0,up=false;
+   BXS.forEach((o,b)=>{const w=o.nb/WS;if(!w)return;const sB=rt(bc[b],bv[b],F0)*w,tB=rt(bt[b],bv[b],T0)*w,gB=rt(bg[b],bv[b],G0)*w;
     let fB=0;if(e_>=o.p&&!(o.stop&&s_>=o.stop))fB=o.q*w*Math.min(1,((e_-Math.max(s_,o.p))/DAY_+1)/nd_);
     if(fB>0&&s_>o.d){if(sB<0.25*o.q*w){if(++o.low>6){o.stop=s_;fB=0}}else o.low=0}
     const vB=Math.max(sB,fB);if(fB>sB+1e-9)up=true;fd_+=fB;fr_+=vB;tr_+=o.b.ty==='crop'?Math.min(vB,tB):Math.min(vB,Math.max(tB,fB));gr_+=Math.min(vB,gB+Math.max(0,vB-sB))});
    if(fd_>0){x.bfd=fd_;x.frac=Math.min(1,fr_);x.tree=Math.min(x.frac,tr_);x.sea=Math.max(0,x.frac-x.tree);x.gr=Math.min(x.frac,gr_);if(up)x.bfr=1}}}
  /* تاريخ بدء الزراعة لكل بكسل منزرع في آخر 3 شهور صالحة */
  let s0=0;while(s0<T-1&&![...Array(n).keys()].some(j=>C[j*T+s0]&8))s0++;
- const ON={},pxF=100/FED;let cur=0,ntr=0,first=null;const trO=[];
+ const ON={},pxF=100/FED;let cur=0,ntr=0,ntrN=0,first=null;const trO=[];
  for(let j=0;j<n;j++){const o=j*T;let fst=-1;for(let k=0;k<T;k++)if(CU[o+k]){fst=k;break}if(fst>=0&&(first==null||fst<first))first=fst;
-  let L=-1,seen=0;for(let k=T-1;k>=0&&seen<3;k--){if(!(C[o+k]&8))continue;seen++;if(CU[o+k]){L=k;break}}if(L<0)continue;cur++;
+  let L=-1,seen=0;for(let k=T-1;k>=0&&seen<3;k--){if(!(C[o+k]&8))continue;seen++;if(CU[o+k]){L=k;break}}if(L<0)continue;const wj=WT[j];cur+=wj;
   let st=L,none=0;for(let q=L-1;q>=0;q--){const c=C[o+q];if(!(c&8))continue;if(CU[o+q]){st=q;none=0;continue}if(c&2){none=0;continue}if(++none>=2)break}
   const old=!(st>0&&[...Array(st).keys()].some(q=>C[o+q]&8));const key=old?'old':M0[st].m;const tr=PER[o+L]?1:0;
-  const g=ON[key]||(ON[key]={m:key,px:0,tr:0});g.px++;g.tr+=tr;if(tr){ntr++;if(!old)trO.push(st)}}
+  const g=ON[key]||(ON[key]={m:key,px:0,tr:0});g.px+=wj;g.tr+=tr*wj;if(tr){ntr+=wj;ntrN++;if(!old)trO.push(st)}}
  const G=Object.values(ON).sort((a,b)=>a.m==='old'?-1:b.m==='old'?1:a.m<b.m?-1:1).map(g=>({m:g.m,f:+(g.px*pxF).toFixed(2),t:+(g.tr*pxF).toFixed(2)}));
  trO.sort((a,b)=>a-b);const med=trO.length?M0[trO[trO.length>>1]].m:null;
  /* بيانات الخرائط (بتتخزن مضغوطة): أول شهر زراعة لكل بكسل · الحالة في آخر شهر صالح من كل سنة · حالة آخر 24 شهر (0 لا صورة · 1 تربة · 2 ري فقط · 3 زراعة) */
  let px;if(GOK){const fm=new Uint8Array(n).fill(255);for(let j=0;j<n;j++){for(let k=0;k<T;k++)if(CU[j*T+k]){fm[j]=Math.min(254,k);break}}
   const yrs=[...new Set(M0.map(x=>x.m.slice(0,4)))].slice(-16);const ye=new Uint8Array(n*2);yrs.forEach((y,yi)=>{const ks=M0.map((x,k)=>x.m.slice(0,4)===y?k:-1).filter(k=>k>=0);for(let j=0;j<n;j++){let st=0;for(let q=ks.length-1;q>=0;q--){const c=C[j*T+ks[q]];if(c&8){st=CU[j*T+ks[q]]?1:0;break}}if(st)ye[j*2+(yi>>3)]|=1<<(yi&7)}});
   const K=Math.min(24,T),k0=T-K;let mb=null;if(n<=12000){mb=new Uint8Array(Math.ceil(n*K/4));for(let j=0;j<n;j++)for(let q=0;q<K;q++){const k=k0+q,c=C[j*T+k];const v=!(c&8)?0:CU[j*T+k]?((c&1)&&!(c&32)?3:2):1;const b=j*K+q;mb[b>>2]|=v<<((b&3)*2)}}
-  px={n,ms:M0.map(x=>x.m+(x.part?'|'+x.part:'')),fm:b64u8(fm),yrs,ye:b64u8(ye),K,mb:mb?b64u8(mb):undefined}}
- return {n,px,orch:orch&&orch.d?{d:orch.d,by:orch.by,oc:+(noc*pxF).toFixed(2)}:undefined,cur:+(cur*pxF).toFixed(2),tr:+(ntr*pxF).toFixed(2),bf:+(nbf*pxF).toFixed(2),g:G,trMed:med,trOld:ntr-trO.length,start:M0[s0].m,arch:s0>0||M0[s0].m<='2017-03',first:first!=null?M0[first].m:null,end:M0[T-1].m,bx:BXS?BXS.map(o=>({at:o.b.at,pf:+(o.nb*pxF).toFixed(2),stop:o.stop?new Date(o.stop).toISOString().slice(0,10):undefined})):undefined}}catch(e){console.error(e);return null}}
+  px={n,ms:M0.map(x=>x.m+(x.part?'|'+x.part:'')),fm:b64u8(fm),yrs,ye:b64u8(ye),K,mb:mb?b64u8(mb):undefined,wv:WV?1:undefined,wq:WV?p0.wq:undefined}}
+ return {n,px,orch:orch&&orch.d?{d:orch.d,by:orch.by,oc:+(noc*pxF).toFixed(2)}:undefined,cur:+(cur*pxF).toFixed(2),tr:+(ntr*pxF).toFixed(2),bf:+(nbf*pxF).toFixed(2),g:G,trMed:med,trOld:ntrN-trO.length,start:M0[s0].m,arch:s0>0||M0[s0].m<='2017-03',first:first!=null?M0[first].m:null,end:M0[T-1].m,bx:BXS?BXS.map(o=>({at:o.b.at,pf:+(o.nb*pxF).toFixed(2),stop:o.stop?new Date(o.stop).toISOString().slice(0,10):undefined})):undefined}}catch(e){console.error(e);return null}}
 const mDiff=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return (y2-y1)*12+(m2-m1)};
 const ageT=mo=>{const y=Math.floor(mo/12),m=mo%12;const Y=y==1?'سنة':y==2?'سنتان':y<=10?y+' سنوات':y+' سنة',M=m==1?'شهر':m==2?'شهران':m+' شهور';return (y?Y:'')+(y&&m?' و':'')+(m?M:'')||'أقل من شهر'};
 function satAgeHTML(S){const A=S&&S.age;if(!A||!A.g||!A.g.length)return '';const end=A.end;const sm=x=>x==='old'?'قبل '+satMn(A.start).replace(/ · .*/,'')+(A.arch?' (أقدم من أرشيف Sentinel-2)':' (قبل بداية الفترة المحللة)'):satMn(x).replace(/ · .*/,'');
@@ -7131,13 +7151,13 @@ async function clmSatRun0(rid,mode){const v=vrs()[rid];if(!v||!canAnalyze())retu
  const btn=host.querySelector('[data-clsat]');if(btn)btn.disabled=true;const prog=t=>{box.innerHTML='<div class="satld"><i></i>'+t+'</div>'};const A=polyM2(poly),land=satFed(A);
  try{let S=v.sat;const to=v.snap.date||v.to;v.to=to;const XP=xpL(v);let XS=null;
   if(mode!=='ls'){const auto=true;const bdv=v.basis&&v.basis!=='crop'?basisDate(v).d:null;let from=bdv&&bdv>SAT_AUTO_FROM?bdv:SAT_AUTO_FROM;const from0=from;const CH=yrChunks(from,to);const M0=[],SE=[],TH=[],BS=[],P6=[];let md='trees',meth='v3';
-   const PX=satPre(CH,c=>({poly,from:c[0],to:c[1],reg:SAT_REG,v:6,mode:'auto',fair:!!fairCfg().on,seal:SEAL_ON(),rid:+rid}));
+   const PX=satPre(CH,c=>({poly,from:c[0],to:c[1],reg:SAT_REG,v:6,pw:1,mode:'auto',fair:!!fairCfg().on,seal:SEAL_ON(),rid:+rid}));
    for(let k=0;k<CH.length;k++){prog(`Sentinel-2 · سنة ${CH[k][0].slice(0,4)} (${k+1} من ${CH.length})${bdv?' · من '+esc(BAS_T[v.basis])+' '+fD(bdv):auto?' · بحثاً عن أول صورة تُظهر زراعات':''}…`);
     const x=await PX[k];if(SEAL_ON()&&!x.seal)throw new Error('seal_fail:'+(x.seal_err||''));
     M0.push(...x.months);if(x.seal)SE.push(x.seal);TH.push(x.thr);if(x.base!=null)BS.push(x.base);md=x.mode||md;if(x.method==='v2')meth='v2';if(x.method==='v6')meth='v6';P6.push(x.px6||{seg:x.months.length})}
    const AGE=meth==='v6'?satV6Post(M0,P6,orchOf(rid),poly,fldBoxes(rid)):null;const M=fldApply(wbApply(satMapM(M0,A),rid,land),rid,land);let autoInfo=null;
    /* القطع الإضافية: نفس السنين ونفس الإعدادات، كل قطعة بحدودها ومساحتها وختمها · بدون مرجع الصور عالية الدقة (خاص بالأرض الأصلية) */
-   const XR=[];for(let j=0;j<XP.length;j++){const x=XP[j],Ax=polyM2(x.pts),lx=satFed(Ax);const PXx=satPre(CH,c=>({poly:x.pts,from:c[0],to:c[1],reg:SAT_REG,v:6,mode:'auto',fair:!!fairCfg().on,seal:SEAL_ON(),rid:+rid}));const M0x=[],SEx=[],THx=[],BSx=[],P6x=[];let mdx='trees',methx='v3';
+   const XR=[];for(let j=0;j<XP.length;j++){const x=XP[j],Ax=polyM2(x.pts),lx=satFed(Ax);const PXx=satPre(CH,c=>({poly:x.pts,from:c[0],to:c[1],reg:SAT_REG,v:6,pw:1,mode:'auto',fair:!!fairCfg().on,seal:SEAL_ON(),rid:+rid}));const M0x=[],SEx=[],THx=[],BSx=[],P6x=[];let mdx='trees',methx='v3';
     for(let k=0;k<CH.length;k++){prog(`${esc(x.n)} · Sentinel-2 · سنة ${CH[k][0].slice(0,4)} (${k+1} من ${CH.length})…`);const y=await PXx[k];if(SEAL_ON()&&!y.seal)throw new Error('seal_fail:'+(y.seal_err||''));
      M0x.push(...y.months);if(y.seal)SEx.push(y.seal);THx.push(y.thr);if(y.base!=null)BSx.push(y.base);mdx=y.mode||mdx;if(y.method==='v2')methx='v2';if(y.method==='v6')methx='v6';P6x.push(y.px6||{seg:y.months.length})}
     const AGEx=methx==='v6'?satV6Post(M0x,P6x,null,x.pts,fldBoxes(rid)):null;XR.push({x,A:Ax,land:lx,M:fldApply(satMapM(M0x,Ax),rid,lx,x.k),SE:SEx,TH:THx,BS:BSx,md:mdx,meth:methx,age:AGEx})}
@@ -11186,7 +11206,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.17-0045';
+const APP_VER='2026.12.17-0415';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -11780,7 +11800,7 @@ async function satRun(rid,from,to,box,fromId){const r=findReq(+rid);if(!r)return
   const CH=[];for(let y=+from.slice(0,4);y<=+to.slice(0,4);y++){const a=y===+from.slice(0,4)?from:y+'-01-01',b=y===+to.slice(0,4)?to:y+'-12-31';if(a<=b)CH.push([a,b])}
   const j={ok:true,months:[],thr:null,base:null,mode:'trees',method:'v3'},TH=[],BS=[];
   for(let k=0;k<CH.length;k++){const [a,b]=CH[k];const ld=box.querySelector('.satld');if(ld)ld.innerHTML=`<i></i>جارٍ تحليل صور القمر الصناعي · سنة ${a.slice(0,4)} (${k+1} من ${CH.length})${auto?' · بحثاً عن أول صورة تُظهر زراعات':''}…`;
-   let jj=null,last='';for(let t=0;t<3&&!jj;t++){try{if(t)await new Promise(z=>setTimeout(z,2500*t));const res=await SF('/functions/v1/sat-ndvi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({poly,from:a,to:b,reg:SAT_REG,v:6,mode:'auto',fair:!!fairCfg().on,seal:SEAL_ON(),rid:+rid}),timeout:140000});const x=await res.json().catch(()=>({}));
+   let jj=null,last='';for(let t=0;t<3&&!jj;t++){try{if(t)await new Promise(z=>setTimeout(z,2500*t));const res=await SF('/functions/v1/sat-ndvi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({poly,from:a,to:b,reg:SAT_REG,v:6,pw:1,mode:'auto',fair:!!fairCfg().on,seal:SEAL_ON(),rid:+rid}),timeout:140000});const x=await res.json().catch(()=>({}));
      if(res.ok&&x.ok){jj=x;break}last=x.error||('http_'+res.status);if(SAT_ERR[last]||/^stats_40/.test(last))break}catch(e){last=String(e&&e.message||e)}}
    if(!jj)throw new Error(last||'net');j.months.push(...jj.months);if(jj.seal)(j.seals=j.seals||[]).push(jj.seal);TH.push(jj.thr);if(jj.base!=null)BS.push(jj.base);j.mode=jj.mode||j.mode;if(jj.method==='v2')j.method='v2';if(jj.method==='v6')j.method='v6';(j.P6=j.P6||[]).push(jj.px6||{seg:jj.months.length})}
   j.age=j.method==='v6'?satV6Post(j.months,j.P6,orchOf(rid),poly):null;
@@ -11934,16 +11954,17 @@ async function qrFill(root){const L=[...(root||document).querySelectorAll('.qrph
 const YPAL=['#fde725','#c2df23','#86d549','#52c569','#2ab07f','#1e9b8a','#25858e','#2d708e','#38588c','#433e85','#482173','#440154'];
 function satPxCanvas(GD,vals,col,k){const c=document.createElement('canvas');c.width=GD.w*k;c.height=GD.h*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
  GD.inn.forEach((p,j)=>{const cl=col(vals(j));if(!cl)return;g.fillStyle=cl;g.fillRect((p%GD.w)*k,((p/GD.w)|0)*k,k,k)});g.strokeStyle='#000';g.lineWidth=Math.max(1.5,k/2);g.beginPath();GD.U.forEach((u,i)=>{const x=(u[0]-GD.x0)/10*k,y=(GD.y1-u[1])/10*k;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.stroke();return c.toDataURL('image/png')}
-function satPxHTML(S){const X=S.age&&S.age.px;if(!X||!S.poly)return [];const GD=satGrid(S.poly);if(!GD||GD.inn.length!==X.n)return [];const n=X.n,pxF=100/FED;const fm=u8b64(X.fm),ye=u8b64(X.ye);const ms=X.ms.map(m=>m.split('|')[0]);
+function satPxHTML(S){const X=S.age&&S.age.px;if(!X||!S.poly)return [];const GD=satGrid(S.poly,X.wv);if(!GD||GD.inn.length!==X.n)return [];const n=X.n,pxF=100/FED;const fm=u8b64(X.fm),ye=u8b64(X.ye);const ms=X.ms.map(m=>m.split('|')[0]);
+ const WQ=X.wv&&X.wq?u8b64(X.wq):null,wt=j=>WQ?WQ[j]/255:1;
  const big=Math.max(1,Math.floor(300/Math.max(GD.w,GD.h))),sm=Math.max(1,Math.floor(150/Math.max(GD.w,GD.h)));
- const Y=X.yrs;const yOf=j=>fm[j]===255?-1:Y.indexOf(ms[fm[j]].slice(0,4));const newY=Y.map(()=>0);for(let j=0;j<n;j++){const y=yOf(j);if(y>=0)newY[y]++}
- const stand=Y.map((y,yi)=>{let c=0;for(let j=0;j<n;j++)if(ye[j*2+(yi>>3)]&(1<<(yi&7)))c++;return c});let cum=0;const pal=Y.map((_,i)=>YPAL[Math.min(YPAL.length-1,Math.round(i*(YPAL.length-1)/Math.max(1,Y.length-1)))]);
+ const Y=X.yrs;const yOf=j=>fm[j]===255?-1:Y.indexOf(ms[fm[j]].slice(0,4));const newY=Y.map(()=>0);for(let j=0;j<n;j++){const y=yOf(j);if(y>=0)newY[y]+=wt(j)}
+ const stand=Y.map((y,yi)=>{let c=0;for(let j=0;j<n;j++)if(ye[j*2+(yi>>3)]&(1<<(yi&7)))c+=wt(j);return c});let cum=0;const pal=Y.map((_,i)=>YPAL[Math.min(YPAL.length-1,Math.round(i*(YPAL.length-1)/Math.max(1,Y.length-1)))]);
  const m1=satPxCanvas(GD,yOf,y=>y<0?null:pal[y],big);
  const rows=Y.map((y,i)=>{cum+=newY[i];return newY[i]||stand[i]?`<tr><td><i class="sw" style="background:${pal[i]}"></i> <b>${y}</b></td><td class="num">${(newY[i]*pxF).toFixed(2)}</td><td class="num">${(cum*pxF).toFixed(2)}</td><td class="num"><b>${(stand[i]*pxF).toFixed(2)}</b></td></tr>`:''}).join('');
  const yrMaps=Y.map((y,yi)=>stand[yi]?`<figure><img src="${satPxCanvas(GD,j=>ye[j*2+(yi>>3)]&(1<<(yi&7)),v=>v?'#1b5e20':'#efe6cf',sm)}" alt=""><figcaption>نهاية ${y} · ${(stand[yi]*pxF).toFixed(2)} ف</figcaption></figure>`:'').filter(Boolean).slice(-8).join('');
  let mon=null;if(X.mb){const mb=u8b64(X.mb),K=X.K,k0=ms.length-K;const st=(j,q)=>{const b=j*K+q;return (mb[b>>2]>>((b&3)*2))&3};const CL=['#bdbdbd','#f3ead2','#7fb3dc','#1b5e20'];
   const leg=`<div class="pxleg"><span><i class="sw" style="background:#1b5e20"></i> منزرع بغطاء نباتي مؤكد</span><span><i class="sw" style="background:#7fb3dc"></i> أرض مستصلحة تحت الري المستمر (محسوبة)</span><span><i class="sw" style="background:#f3ead2"></i> تربة أو ري متقطع غير محسوب</span><span><i class="sw" style="background:#bdbdbd"></i> لا توجد صورة صالحة</span></div>`;
-  const fig=q=>{let c3=0;for(let j=0;j<n;j++)if(st(j,q)>=2)c3++;return `<figure><img src="${satPxCanvas(GD,j=>st(j,q),v=>CL[v],sm)}" alt=""><figcaption>${dcMY(ms[k0+q])} · ${(c3*pxF).toFixed(2)} ف</figcaption></figure>`};
+  const fig=q=>{let c3=0;for(let j=0;j<n;j++)if(st(j,q)>=2)c3+=wt(j);return `<figure><img src="${satPxCanvas(GD,j=>st(j,q),v=>CL[v],sm)}" alt=""><figcaption>${dcMY(ms[k0+q])} · ${(c3*pxF).toFixed(2)} ف</figcaption></figure>`};
   mon=[];for(let q0=0;q0<K;q0+=12){const qs=[...Array(Math.min(12,K-q0)).keys()].map(t=>q0+t);mon.push(`<h4>خرائط الحالة الشهرية لآخر ${K} شهراً (لكل بكسل 10 م)${q0?' <small>(تابع)</small>':''}</h4><div class="pxgrid sm">${qs.map(fig).join('')}</div>${leg}`)}
   if(0)mon=`${[...Array(K).keys()].map(q=>{let c3=0;for(let j=0;j<n;j++)if(st(j,q)>=2)c3++;return `<figure><img src="${satPxCanvas(GD,j=>st(j,q),v=>CL[v],sm)}" alt=""><figcaption>${dcMY(ms[k0+q])} · ${(c3*pxF).toFixed(2)} ف</figcaption></figure>`}).join('')}</div>
   <div class="pxleg"><span><i class="sw" style="background:#1b5e20"></i> منزرع بغطاء نباتي مؤكد</span><span><i class="sw" style="background:#7fb3dc"></i> أرض مستصلحة تحت الري المستمر (محسوبة)</span><span><i class="sw" style="background:#f3ead2"></i> تربة أو ري متقطع غير محسوب</span><span><i class="sw" style="background:#bdbdbd"></i> لا توجد صورة صالحة</span></div>`}

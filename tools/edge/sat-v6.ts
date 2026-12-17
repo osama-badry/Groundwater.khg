@@ -48,6 +48,39 @@ function inPoly(x: number, y: number, P: number[][]) {
   }
   return c;
 }
+// 17/12: وزن كل بكسل 10 م = نسبة مساحته جوه حدود الأرض (بدل مركزه جوه أو بره) · نفس الحساب حرفياً في التطبيق (pxWeights في index.html)
+// البكسلات اللي حدود الأرض بتعدي عليها بتتقص بالضبط (Sutherland–Hodgman) والباقي بمركزه · الوزن بيتبعت 1..255 (255 = بكسل كامل)
+export function pxWeights(P: number[][], x0: number, y1: number, W: number, H: number) {
+  const n = P.length, B = new Uint8Array(W * H);
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = P[j][0], ay = P[j][1], bx = P[i][0], by = P[i][1], st = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.5));
+    for (let s = 0; s <= st; s++) {
+      const t = s / st, cx = Math.floor((ax + (bx - ax) * t - x0) / 10), cy = Math.floor((y1 - (ay + (by - ay) * t)) / 10);
+      if (cx >= 0 && cy >= 0 && cx < W && cy < H) B[cy * W + cx] = 1;
+    }
+  }
+  const clip = (Q: number[][], f: (p: number[]) => number) => {
+    const o: number[][] = [];
+    for (let i = 0; i < Q.length; i++) {
+      const a = Q[i], b = Q[(i + 1) % Q.length], fa = f(a), fb = f(b);
+      if (fa >= 0) o.push(a);
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    return o;
+  };
+  const inn: number[] = [], q: number[] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const g = y * W + x;
+    if (!B[g]) { if (inPoly(x0 + (x + 0.5) * 10, y1 - (y + 0.5) * 10, P)) { inn.push(g); q.push(255); } continue; }
+    const X0 = x0 + x * 10, X1 = X0 + 10, Y1 = y1 - y * 10, Y0 = Y1 - 10;
+    let Q = P.slice();
+    Q = clip(Q, (p) => p[0] - X0); if (Q.length) Q = clip(Q, (p) => X1 - p[0]); if (Q.length) Q = clip(Q, (p) => p[1] - Y0); if (Q.length) Q = clip(Q, (p) => Y1 - p[1]);
+    let a = 0; for (let i = 0; i < Q.length; i++) { const u = Q[i], v = Q[(i + 1) % Q.length]; a += u[0] * v[1] - v[0] * u[1]; }
+    const w = Math.min(1, Math.abs(a) / 200);
+    if (w >= 0.002) { inn.push(g); q.push(Math.max(1, Math.min(255, Math.round(w * 255)))); }
+  }
+  return { inn, q };
+}
 // متوسط 3×3 (حواف بالانعكاس مثل scipy uniform_filter)
 function box3(A: Float32Array, w: number, h: number) {
   const o = new Float32Array(w * h), r = (i: number, n: number) => (i < 0 ? -i - 1 : i >= n ? 2 * n - i - 1 : i);
@@ -59,7 +92,7 @@ function box3(A: Float32Array, w: number, h: number) {
   return o;
 }
 
-export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
+export async function runV6(tok: string, ringLL: number[][], segs: Seg[], pw = false) {
   const P = ringLL.map((p) => proj4("WGS84", UTM, [p[0], p[1]]) as number[]);
   const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]);
   const x0 = Math.floor(Math.min(...xs) / 10) * 10 - 20, x1 = Math.ceil(Math.max(...xs) / 10) * 10 + 20;
@@ -93,10 +126,13 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
   const B = (await img.readRasters({ interleave: false })) as unknown as Uint8Array[];
   if (!B || B.length < 6 * N) throw new Error("bad_raster");
   const W = img.getWidth(), H = img.getHeight();
-  // البكسلات داخل حدود الأرض (مركز البكسل)
-  const inn: number[] = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inPoly(x0 + (x + 0.5) * 10, y1 - (y + 0.5) * 10, P)) inn.push(y * W + x);
-  const nIn = inn.length;
+  // البكسلات اللي ليها جزء جوه حدود الأرض، وكل بكسل بوزن الجزء اللي جوه (17/12)
+  // pw = التطبيق الجديد طلب الأوزان · التطبيق القديم (لحد ما يتحدّث) بياخد الحساب القديم بمركز البكسل
+  let PW: { inn: number[]; q: number[] };
+  if (pw) PW = pxWeights(P, x0, y1, W, H);
+  else { const ci: number[] = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inPoly(x0 + (x + 0.5) * 10, y1 - (y + 0.5) * 10, P)) ci.push(y * W + x); PW = { inn: ci, q: ci.map(() => 255) }; }
+  const inn = PW.inn, WQ = Uint8Array.from(PW.q), wt = Array.from(WQ, (v) => v / 255);
+  const nIn = inn.length, wSum = wt.reduce((a, b) => a + b, 0);
   const codes = new Uint8Array(nIn * N); // لكل شهر: bit0 منزرع · bit1 علامة ري (≥0.04) · bit2 بصمة أشجار/بستان · bit3 صورة صالحة · bit4 زراعة حديثة · bit5 بدون غطاء نباتي مؤكد (تراب مبلول/مروي)
   const months: any[] = [];
   // زراعة حديثة: أرض بدأ ريّها بالتنقيط (أغمق بوضوح في SWIR2 ورطوبة أعلى) شهرين متتاليين — تتحسب من أول شهر قبل ما الخضرة تبان
@@ -140,18 +176,20 @@ export async function runV6(tok: string, ringLL: number[][], segs: Seg[]) {
       const isN = cu && c[i] === 3;
       const per = cu && (isN || ((f & 2) && sY[i] >= 0.04) || (f & 8) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10));
       codes[j * N + k] = (cu ? 1 : 0) | (weak || isN ? 2 : 0) | (per ? 4 : 0) | (valid ? 8 : 0) | (isN ? 16 : 0) | (cu && c[i] !== 1 ? 32 : 0);
+      const wj = wt[j];
       if (valid) {
-        if (DM[i] !== 255) { dms += dm[i]; dmn++; }
+        if (DM[i] !== 255) { dms += wj * dm[i]; dmn += wj; }
         const oth = ((f & 2) && sM[i] >= 0.04 && sY[i] >= 0.04) || (sM[i] >= 0.08 && sY[i] >= 0.08) || (kd(KM[i]) >= 0.12 && kd(KY[i]) >= 0.10 && sM[i] >= 0.02) || (CAND[k][i] && (N === 1 || (k > 0 && CAND[k - 1][i]) || (k < N - 1 && CAND[k + 1][i])));
-        for (let t = 0; t < 4; t++) { const g = !!(f & TB[t]); if (g) sv[t]++; if (g || oth) st[t]++; }
+        for (let t = 0; t < 4; t++) { const g = !!(f & TB[t]); if (g) sv[t] += wj; if (g || oth) st[t] += wj; }
       }
-      if (valid) { nv++; ns += NC[i]; if (cu) { nc++; if (per) nt++; if (isN) nn++; } }
+      if (valid) { nv += wj; ns += wj * NC[i]; if (cu) { nc += wj; if (per) nt += wj; if (isN) nn += wj; } }
     }
     const s = segs[k];
-    months.push(nv > 0 && nv / Math.max(1, nIn) > 0.3
-      ? { m: s.m, a: s.a, b: s.b, part: s.part, frac: nc / nv, tree: nt / nv, sea: (nc - nt) / nv, nw: nn / nv, ndvi: null, valid: nv / nIn, px: nIn, nsc: +(ns / nv).toFixed(1), sv: sv.map((x) => +(x / nv).toFixed(4)), st: st.map((x) => +(x / nv).toFixed(4)), dmm: dmn ? +(dms / dmn).toFixed(3) : null }
-      : { m: s.m, a: s.a, b: s.b, part: s.part, frac: null, tree: null, sea: null, ndvi: null, valid: nIn ? nv / nIn : 0, px: nIn });
+    months.push(nv > 0 && nv / Math.max(1e-9, wSum) > 0.3
+      ? { m: s.m, a: s.a, b: s.b, part: s.part, frac: nc / nv, tree: nt / nv, sea: (nc - nt) / nv, nw: nn / nv, ndvi: null, valid: nv / wSum, px: nIn, nsc: +(ns / nv).toFixed(1), sv: sv.map((x) => +(x / nv).toFixed(4)), st: st.map((x) => +(x / nv).toFixed(4)), dmm: dmn ? +(dms / dmn).toFixed(3) : null }
+      : { m: s.m, a: s.a, b: s.b, part: s.part, frac: null, tree: null, sea: null, ndvi: null, valid: wSum ? nv / wSum : 0, px: nIn });
   }
   let bin = ""; for (let i = 0; i < codes.length; i += 0x8000) bin += String.fromCharCode(...codes.subarray(i, i + 0x8000));
-  return { months, px6: { n: nIn, seg: N, w: W, h: H, c: btoa(bin) }, pu };
+  let wb = ""; for (let i = 0; i < WQ.length; i += 0x8000) wb += String.fromCharCode(...WQ.subarray(i, i + 0x8000));
+  return { months, px6: pw ? { n: nIn, seg: N, w: W, h: H, c: btoa(bin), wv: 1, wq: btoa(wb) } : { n: nIn, seg: N, w: W, h: H, c: btoa(bin) }, pu };
 }

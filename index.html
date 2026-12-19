@@ -1472,7 +1472,7 @@ tr.xyrow td{background:color-mix(in srgb,var(--bad) 8%,transparent)}
 .dcfirst{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}.dcfirst span{font-size:12px;color:var(--muted);font-weight:700}.dcfirst b{font-size:18px;font-weight:900}.dcfirst em{flex-basis:100%;font-style:normal;font-size:12px}
 .dcfirst.pre{border-color:#1e7a46}.dcfirst.post{border-color:#b3261e;border-style:dashed}
 .dclaw{display:inline-block;font-size:10.5px;font-weight:800;border:1.5px solid;border-radius:20px;padding:0 7px;margin-inline-start:5px;vertical-align:middle}.dclaw.pre{color:#1e7a46}.dclaw.post{color:#b3261e;border-style:dashed}
-.dcstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:8px}.dcstat>div{border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:var(--surface)}.dcstat span{display:block;font-size:11px;color:var(--muted)}.dcstat b{font-size:13px}
+.dcrad{border:1px solid #cfd8da;border-inline-start:4px solid #555;border-radius:8px;padding:8px 12px;margin:6px 0 4px;background:#fafbfb}.dcrad ul{margin:0 0 4px;padding-inline-start:18px}.dcrad li{margin:3px 0;font-size:13px;line-height:1.6}.dcrad small{display:block;color:#5d6d70;font-size:11px;line-height:1.6}.dcstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:8px}.dcstat>div{border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:var(--surface)}.dcstat span{display:block;font-size:11px;color:var(--muted)}.dcstat b{font-size:13px}
 .dch4{margin:10px 0 5px;font-size:13px}
 .dcev{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.dcev th:nth-child(1){width:24%}.dcev th:nth-child(2){width:44%}.dcev td{overflow-wrap:anywhere}.dcev th,.dcev td{border:1px solid var(--line);padding:5px 7px;text-align:right;vertical-align:top}.dcev th{background:var(--surface2);font-size:11.5px}.dcev td:first-child{white-space:nowrap}
 .dcyrs{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 4px}.dcyrs span{border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-size:11.5px}.dcyrs b{margin-inline-end:5px}
@@ -5577,6 +5577,32 @@ function dcCP(ms,v,minN,skip){minN=minN||6;skip=skip||[];const I=[];v.forEach((x
 /* أول بداية مستمرة: 3 شهور على الأقل من 4 فوق (خط الأساس + الفرق) */
 function dcOnset(ms,v,delta){const I=[];v.forEach((x,i)=>{if(dcOk(x))I.push(i)});if(I.length<8)return null;const base=dcMed(I.slice(0,6).map(i=>v[i]));
  for(let k=0;k+3<I.length;k++){const w=I.slice(k,k+4).map(i=>v[i]);if(v[I[k]]>=base+delta&&w.filter(x=>x>=base+delta).length>=3)return {m:ms[I[k]],base:+base.toFixed(3)}}return {m:null,base:+base.toFixed(3)}}
+/* 19/12 — الرادار Sentinel-1 خط دليل تاني مستقل عن الصور الضوئية (معايرة على 9 قطع: 0 إنذار كاذب) · المؤشر = فرق VV بين داخل الأرض ووسيط المحيط 300 م (بيلغي فرق المدار والمعايرة بين الأقمار)
+ فوق الخارجة: الفترة الأولى 08/2016–12/2021 (Sentinel-1B) · انقطاع كامل 01/2022–02/2025 · الفترة الثانية من 03/2025 (Sentinel-1C/1D)
+ التغيّر المعتمد = نقطة تغيّر (اختبار ولش) |t| ≥ 4 وفرق ≥ max(1.5 ديسيبل، 3 × تذبذب الأرض) ومستمر 5 من 6 شهور بعده · كل فترة لوحدها · لا يُعتمد منفرداً */
+function dcStep(ms,v){const n=v.length;let best=null;for(let k=3;k<=n-6;k++){const A=v.slice(0,k),B=v.slice(k);const ma=dcMean(A),mb=dcMean(B);const va=A.reduce((q,y)=>q+(y-ma)**2,0)/(A.length-1),vb=B.reduce((q,y)=>q+(y-mb)**2,0)/(B.length-1);const t=(mb-ma)/Math.sqrt(va/A.length+vb/B.length+1e-9);if(!best||Math.abs(t)>Math.abs(best.t))best={m:ms[k],k,t,b:ma,a:mb}}
+ if(!best)return null;const up=best.a>best.b,mid=(best.a+best.b)/2,nx=v.slice(best.k,best.k+6);best.sus=nx.filter(y=>up?y>=mid:y<=mid).length/nx.length;best.d=best.a-best.b;best.up=up;return best}
+function dcRadar(ms,d,x){const I=ms.map((_,i)=>i).filter(i=>dcOk(d[i])&&ms[i]>='2016-08');const seg=(a,b)=>{const J=I.filter(i=>ms[i]>=a&&ms[i]<=b);return {ms:J.map(i=>ms[i]),v:J.map(i=>d[i])}};
+ const S1=seg('2016-08','2021-12'),S2=seg('2022-01','2099-12');const nz=v=>{if(v.length<4)return null;const D=[];for(let k=1;k<v.length;k++)D.push(Math.abs(v[k]-v[k-1]));D.sort((p,q)=>p-q);return D[D.length>>1]/0.954};
+ const st=(S)=>{if(S.v.length<9)return null;const c=dcStep(S.ms,S.v);if(!c)return null;const z=nz(S.v)||0;c.th=Math.max(1.5,3*z);c.z=z;c.ok=Math.abs(c.t)>=4&&Math.abs(c.d)>=c.th&&c.sus>=5/6;['t','b','a','d','th','z','sus'].forEach(k=>c[k]=+c[k].toFixed(2));delete c.k;return c};
+ const c1=st(S1),c2=st(S2);const gap=S1.v.length>=6&&S2.v.length>=6?+(dcMed(S2.v.slice(0,6))-dcMed(S1.v.slice(-6))).toFixed(2):null;
+ const on=c1&&c1.ok&&c1.up?c1.m:null,opt=x&&x.start||null;let ag=null,dm=null;
+ if(on&&opt){dm=dcMonthsBetween(on,opt);ag=dm>=-3&&dm<=12?'agree':dm>12?'early':'late'}else if(!on&&opt&&opt>='2016-11'&&opt<='2021-12')ag='nochg';else if(!on&&(!opt||opt<'2016-11'))ag=S1.v.length>=9?'stable':null;
+ const L=[];const sg=v=>(v>0?'+':'')+v.toFixed(1);
+ if(S1.v.length<9)L.push('قراءات الرادار في الفترة من 08/2016 حتى 12/2021 غير كافية للحكم ('+S1.v.length+' شهر)');
+ else if(on)L.push(`رُصد تغيّر مستمر في سطح الأرض بدأ ${dcMY(on)} (${sg(c1.d)} ديسيبل عن المحيط) · يدل على تجهيز الأرض أو ريها أو زراعتها ${dcPre(on)?'قبل':'بعد'} صدور القانون`);
+ else if(c1&&c1.ok&&!c1.up)L.push(`رُصد انخفاض مستمر في إشارة الرادار من ${dcMY(c1.m)} (${sg(c1.d)} ديسيبل) · يتفق مع تراجع الزراعة أو الري`);
+ else L.push('لا يوجد تغيّر مستمر في إشارة الرادار من 08/2016 حتى 12/2021 · حالة الأرض ثابتة طوال الفترة');
+ if(ag==='agree')L.push(`متسق مع الصور الضوئية: أول زراعة مستمرة ${dcMY(opt)}${dm>0?' · الرادار سبقها '+dm+' شهر (تجهيز / ري قبل ظهور الخضرة)':''}`);
+ else if(ag==='early')L.push(`الرادار رصد التغيّر قبل أول زراعة بالصور الضوئية (${dcMY(opt)}) بـ ${dm} شهر · يحتاج مراجعة المهندس بالصور عالية الدقة (تسوية / منشآت / ري بدون زراعة)`);
+ else if(ag==='late')L.push(`الرادار رصد التغيّر بعد أول زراعة بالصور الضوئية (${dcMY(opt)}) بـ ${-dm} شهر · الزراعة الأولى كانت غالباً صغيرة ولم تغيّر إشارة الأرض كلها`);
+ else if(ag==='nochg')L.push(`لم يرصد الرادار تغيّراً مستمراً وقت أول زراعة بالصور الضوئية (${dcMY(opt)}) · لا ينفي نتيجة الصور الضوئية (الزراعة الصغيرة أو المتقطعة لا تغيّر إشارة الرادار)`);
+ else if(ag==='stable'&&opt)L.push('متسق مع الصور الضوئية: الأرض على حالها من بداية سجل الرادار');
+ if(!on&&opt&&opt>='2022-01'&&opt<'2025-03')L.push(`أول زراعة بالصور الضوئية (${dcMY(opt)}) وقعت خلال فترة انقطاع الرادار · لا يمكن مقارنتها بالرادار`);
+ if(x&&x.na)L.push(on?'الصور الضوئية لم تُرجع قراءات كافية لهذه الأرض · الرادار هنا هو الدليل الفضائي الوحيد ويلزم تأكيده بالصور عالية الدقة والمعاينة':'الصور الضوئية لم تُرجع قراءات كافية لهذه الأرض · عدم رصد تغيّر بالرادار لا يكفي وحده للحكم');
+ if(c2&&c2.ok)L.push(`بعد عودة الرادار (03/2025): ${c2.up?'ارتفاع':'انخفاض'} مستمر من ${dcMY(c2.m)} (${sg(c2.d)} ديسيبل)`);
+ if(gap!=null&&Math.abs(gap)>=2)L.push(`فرق واضح بين ما قبل انقطاع الرادار وما بعده (${sg(gap)} ديسيبل) · حدث تغيّر في الأرض أو المحيط من 01/2022 حتى 02/2025 لا يمكن تأريخه بالرادار`);
+ return {v:1,n1:S1.v.length,n2:S2.v.length,c1,c2,gap,on,ag,dm,L}}
 function dcFuse(a,P,x){if(!a)return null;if(a.err)return {err:a.err};if(!a.s2||!a.s2.land||!a.s2.land.length)return {err:'no_data'};
  const A=polyM2(P);const la=P.map(p=>+p[0]),lo=P.map(p=>+p[1]);const cla=(Math.min(...la)+Math.max(...la))/2,kx=111320*Math.cos(cla*Math.PI/180),ky=110540;
  const Ar=Math.max(1,((Math.max(...lo)-Math.min(...lo))*kx+600)*((Math.max(...la)-Math.min(...la))*ky+600)-A);
@@ -5596,7 +5622,7 @@ function dcFuse(a,P,x){if(!a)return null;if(a.err)return {err:a.err};if(!a.s2||!
  const E=[];const sig=(c,k,d)=>c&&Math.abs(c.t)>=k&&Math.abs(c.a-c.b)>=d;
  const oVeg=x&&x.start?{m:x.start}:null;if(oVeg)E.push({k:'veg',m:oVeg.m,t:'أول زراعات مستمرة داخل الأرض',d:'Sentinel-2 · مؤشر الخضرة'});
  const oNm=dcOnset(ms,nmD,0.04);if(oNm&&oNm.m)E.push({k:'nm',m:oNm.m,t:'بداية ارتفاع رطوبة التربة والنبات داخل الأرض عن المحيط',d:'NDMI · فرق مستمر ≥ 0.04'});
- const oVV=dcOnset(ms,vvD,1.5);if(oVV&&oVV.m)E.push({k:'vv',m:oVV.m,t:'بداية ارتفاع إشارة الرادار (ري / رطوبة سطحية)',d:'Sentinel-1 VV · ارتفاع مستمر ≥ 1.5 ديسيبل عن المحيط'});
+ const RD=dcRadar(ms,vvD,x);if(RD.on)E.push({k:'vv',m:RD.on,t:'بداية تغيّر مستمر في إشارة الرادار داخل الأرض (تجهيز / ري / زراعة)',d:'Sentinel-1 · '+(RD.c1.d>0?'+':'')+RD.c1.d.toFixed(1)+' ديسيبل عن المحيط · دليل مساعد'});if(RD.c2&&RD.c2.ok&&RD.c2.up)E.push({k:'vv2',m:RD.c2.m,t:'تغيّر مستمر في إشارة الرادار بعد عودته (03/2025)',d:'Sentinel-1 · لا يدل على تاريخ أول استخدام (انقطاع الرادار من 01/2022 حتى 02/2025)'});
  const SKP=['2018-12','2019-01','2019-02'];const bD=ms.map((_,i)=>dcOk(bsW[i])&&dcOk(bsL[i])?bsW[i]-bsL[i]:null);const cW=dcCP(ms,bD,8),cWd=dcCP(ms,wD,8);const wellChg=sig(cW,3,0.03)?{m:cW.m,b:cW.b,a:cW.a,kind:cW.a>cW.b?'نقطة البئر أصبحت أكثر تعرية من باقي الأرض (غرفة / حوش / مسار)':'نقطة البئر أصبحت مزروعة أكثر من باقي الأرض'}:sig(cWd,3,0.05)?{m:cWd.m,b:cWd.b,a:cWd.a,kind:cWd.a<cWd.b?'نقطة البئر أصبحت أقل خضرة من باقي الأرض (غرفة / حوش / مسار)':'نقطة البئر أصبحت أكثر خضرة'}:null;
  /* تغيّر لون التربة عند نقطة البئر (Sentinel-2) مايتطبعش كتاريخ ولا كدليل (قرار 6/12) — بيظهر في الرسم بس كاستجابة أرض */
  let wf=null,wn=0;for(let i=0;i<ms.length;i++){if(dcOk(wtL[i])&&wtL[i]>=0.01){wn++;if(!wf&&i+1<ms.length&&(wtL[i+1]>=0.01||wtL[i+2]>=0.01))wf=ms[i]}}if(wf)E.push({k:'wat',m:wf,t:'ظهور مياه مكشوفة داخل الأرض (خزان / حوض / غمر)',d:wn+' شهر · MNDWI'});
@@ -5608,7 +5634,7 @@ function dcFuse(a,P,x){if(!a)return null;if(a.err)return {err:a.err};if(!a.s2||!
  const lastN=k=>dcMean(k.slice(-6));
  return {v:1,ms,A:+satFed(A).toFixed(2),Ar:+satFed(Ar).toFixed(1),s:{fed,fedR,vegL:vegL.map(r2),vegR:vegR.map(r2),nmL:nmL.map(r2),nmR:nmR.map(r2),vvL,vvR,ndL:ndL.map(r2),ndW:ndW.map(r2),bsW:bsW.map(r2),bsL:bsL.map(r2),wt:wtL.map(r2),wm},
   E,first:first?{m:first.m,k:first.k}:null,since16,well:wellChg,wat:{first:wf,n:wn},ring:{b:rB!=null?+rB.toFixed(1):null,a:rA!=null?+rA.toFixed(1):null,l12:r12!=null?+r12.toFixed(1):null},W:W_,
-  now:{veg:lastN(vegL),nm:lastN(nmD),vv:lastN(vvD),wd:lastN(wD)},pvL,vvN:(a.vv&&a.vv.land||[]).length,errs:(a.errs||[]).length}}
+  now:{veg:lastN(vegL),nm:lastN(nmD),vv:lastN(vvD),wd:lastN(wD)},pvL,RD,vvN:(a.vv&&a.vv.land||[]).length,errs:(a.errs||[]).length}}
 const dcPre=m=>m&&m<ZONE_CUT.slice(0,7);
 const dcLawTag=m=>m?`<span class="dclaw ${dcPre(m)?'pre':'post'}">${dcPre(m)?'قبل القانون':'بعد القانون'}</span>`:'';
 const dcNum=v=>Number(v||0).toLocaleString('en-US');
@@ -5631,21 +5657,22 @@ function dcSvg(ms,S,o){o=o||{};const W_=800,H_=o.h||150,l=46,rr=12,t=12,b=24,iw=
 function dcAdvCharts(E,pr,keys){const s=E.s,ms=E.ms;const C=pr?{a:'#111',b:'#777',c:'#3a3a3a',d:'#999'}:{a:'#0f7a6c',b:'#8a9599',c:'#1f5fa8',d:'#b07a10'};const mk=E.first?[[E.first.m,'أول دليل']]:[];const h=pr?112:150;
  const P={veg:`<div class="dcpan"><h4>نسبة الأرض المزروعة: داخل الأرض مقابل المحيط 300 م</h4>${dcSvg(ms,[{v:s.vegL.map(v=>v==null?null:v*100),c:C.a,w:2,nm:'داخل حدود الأرض'},{v:s.vegR.map(v=>v==null?null:v*100),c:C.b,dash:'5 3',nm:'المحيط 300 م'}],{zero:1,h,u:'% من المساحة',marks:mk})}</div>`,
  nm:`<div class="dcpan"><h4>رطوبة التربة والنبات (NDMI)</h4>${dcSvg(ms,[{v:s.nmL,c:C.c,w:2,nm:'داخل الأرض'},{v:s.nmR,c:C.b,dash:'5 3',nm:'المحيط'}],{h,u:'أعلى = رطوبة أكثر'})}</div>`,
- vv:`<div class="dcpan"><h4>الرادار Sentinel-1 (يرى الري والرطوبة حتى بدون زراعة ومن خلال السحب) <small>لا توجد صور رادار فوق الخارجة من 2022 حتى أوائل 2025</small></h4>${dcSvg(ms,[{v:s.vvL,c:C.a,w:2,join:1,nm:'داخل الأرض'},{v:s.vvR,c:C.b,dash:'5 3',join:1,nm:'المحيط'}],{h,u:'ديسيبل · أعلى = رطوبة / خشونة أكثر'})}</div>`,
+ vv:`<div class="dcpan"><h4>الرادار Sentinel-1 (يرى الري والرطوبة حتى بدون زراعة ومن خلال السحب) <small>لا توجد صور رادار فوق الخارجة من 2022 حتى أوائل 2025</small></h4>${dcSvg(ms,[{v:s.vvL,c:C.a,w:2,join:1,nm:'داخل الأرض'},{v:s.vvR,c:C.b,dash:'5 3',join:1,nm:'المحيط'}],{h,u:'ديسيبل · أعلى = رطوبة / خشونة أكثر',marks:E.RD&&E.RD.on?[[E.RD.on,'تغيّر الرادار']]:[]})}</div>`,
  well:`<div class="dcpan"><h4>نقطة البئر (مربع 30 م · Sentinel-2) <small>استجابة الأرض للري حول البئر · لا تُستخدم لتأريخ الحفر</small></h4>${dcSvg(ms,[{v:s.ndW,c:C.a,w:2,nm:'خضرة نقطة البئر'},{v:s.ndL,c:C.b,dash:'2 2',nm:'خضرة الأرض كلها'},{v:s.bsW,c:C.d,dash:'6 3',nm:'التربة العارية عند البئر'}],{h,u:'مؤشرات',marks:[]})}</div>`,
  wat:`<div class="dcpan"><h4>السحب التقديري للمياه شهرياً</h4>${dcSvg(ms,[{v:s.wm,c:pr?'#555':'#2b7bb9',bar:1,nm:'م³ / شهر'}],{zero:1,h:pr?100:130,u:'تقدير من المساحة المزروعة والبخر-نتح'})}</div>`};
  return (keys||['veg','nm','vv','well','wat']).map(k=>P[k]).join('')}
+function dcRadHTML(R){if(!R)return '';return `<h4 class="dch4">الدليل المستقل: الرادار Sentinel-1</h4><div class="dcrad"><ul>${R.L.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><small>الرادار يرصد تغيّر سطح الأرض (الري · التسوية · الزراعة · المنشآت) ليلاً ونهاراً ومن خلال السحب · المقارنة دائماً مع المحيط 300 م في نفس المرور · تغطية الخارجة: من 08/2016 حتى 12/2021 (${R.n1} شهر) ومن 03/2025 حتى الآن (${R.n2} شهر) · لا توجد صور رادار من 01/2022 حتى 02/2025 · دليل مساعد لا يُعتمد منفرداً، والاعتماد القانوني على أول زراعة مستمرة بالصور الضوئية</small></div>`}
 function dcEvHTML(E,pr,x){if(!E)return '';if(E.err)return `<div class="note warn" style="margin:8px 0 0">تعذر حساب المؤشرات المتقدمة (${esc(E.err==='cdse_busy'?'خدمة القمر الصناعي مشغولة · أعد الفحص بعد قليل':E.err)}) · نتيجة الزراعة أعلاه سليمة</div>`;
  const W=E.W;const yrs=Object.keys(W.yrs).sort();
  const SE=[];if(x&&x.wb&&x.wb.length){[['sh','ظهور مأوى / غرفة البئر في صورة عالية الدقة'],['pv','ظهور ألواح طاقة شمسية في صورة عالية الدقة']].forEach(([t,lb])=>{let f=dcSiteFirst(x,t);if(!(f&&f.src==='man')){const A=dcSiteAuto(x,t);f=A&&!A.none?Object.assign({src:'auto'},A):null}if(f&&f.d)SE.push({k:t,m:f.d.slice(0,7),d0:f.d,t:lb,d:(f.since?'ظاهر من أقدم صورة':f.prev?'بين '+dcDMY(f.prev)+' و '+dcDMY(f.d):'أول صورة')+' · '+(f.src==='man'?'بتأكيد المهندس':'رصد آلي من الصور عالية الدقة'),man:f.src==='man',since:f.since})})}
  const shM=SE.find(e=>e.k==='sh'&&e.man);if(shM&&(!E.first||shM.m<E.first.m)&&!E.since16){E=Object.assign({},E,{first:{m:shM.m,k:'sh',le:shM.since?1:0},E:[...E.E,{k:'sh',m:shM.m,t:shM.t}]})}
  const EE=[...E.E.filter(e=>e.k!=='well'&&(e.k!=='sh'||!SE.length)),...SE].sort((p,q)=>p.m<q.m?-1:1);
- const fr=E.first?`<div class="dcfirst ${dcPre(E.first.m)?'pre':'post'}"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b dir="ltr" data-lat>${E.since16?'≤ 2016-01':(E.first.le?'≤ ':'')+E.first.m}</b>${dcLawTag(E.since16?'2016-01':E.first.m)}<em>${E.since16?'الأرض مزروعة/مروية من بداية الصور (يناير 2016)':esc((E.E.find(e=>e.m===E.first.m&&e.k===E.first.k)||{}).t||'')}</em></div>`:(E.since16?`<div class="dcfirst pre"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b dir="ltr" data-lat>≤ 2016-01</b>${dcLawTag('2016-01')}<em>الأرض مزروعة/مروية من بداية الصور</em></div>`:`<div class="dcfirst"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b>لا يوجد</b><em>لا زراعة ولا رطوبة ولا مياه مستمرة داخل الأرض منذ 2016</em></div>`);
+ const fr=E.first?`<div class="dcfirst ${dcPre(E.first.m)?'pre':'post'}"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b dir="ltr" data-lat>${E.since16?'≤ 2016-01':(E.first.le?'≤ ':'')+E.first.m}</b>${dcLawTag(E.since16?'2016-01':E.first.m)}<em>${E.since16?'الأرض مزروعة/مروية من بداية الصور (يناير 2016)':esc((E.E.find(e=>e.m===E.first.m&&e.k===E.first.k)||{}).t||'')}</em></div>`:(E.since16?`<div class="dcfirst pre"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b dir="ltr" data-lat>≤ 2016-01</b>${dcLawTag('2016-01')}<em>الأرض مزروعة/مروية من بداية الصور</em></div>`:x&&x.na?`<div class="dcfirst"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b>تعذر الحكم</b><em>الصور الضوئية لم تُرجع قراءات صالحة كافية · لا يُستنتج عدم وجود زراعات${E.RD&&E.RD.on?' · الرادار رصد تغيّراً مستمراً من '+dcMY(E.RD.on)+' (دليل مساعد)':''}</em></div>`:`<div class="dcfirst"><span>أقدم دليل على استخدام المياه داخل الأرض</span><b>لا يوجد</b><em>لا زراعة ولا رطوبة ولا مياه مستمرة داخل الأرض منذ 2016${E.RD&&E.RD.n1>=9?' · والرادار لم يرصد تغيّراً مستمراً':''}</em></div>`);
  const ev=EE.length?`<table class="dcev"><thead><tr><th>التاريخ</th><th>الدليل</th><th>التفاصيل</th></tr></thead><tbody>${EE.map(e=>`<tr><td><b dir="ltr" data-lat>${e.m}</b>${dcLawTag(e.m)}</td><td>${esc(e.t)}</td><td>${esc(e.d)}</td></tr>`).join('')}</tbody></table>`:'<div class="muted" style="font-size:12px">لا توجد تغيّرات معنوية مستمرة</div>';
  const now=E.now;const st=[['الزراعة الحالية داخل الأرض',now.veg!=null?Math.round(now.veg*100)+'%':'—'],['رطوبة الأرض مقابل المحيط',now.nm==null?'—':now.nm>0.03?'أعلى (مروية)':now.nm<-0.03?'أقل':'مماثلة'],['الرادار مقابل المحيط',now.vv==null?'—':(now.vv>0?'+':'')+now.vv.toFixed(1)+' dB'],['المياه المكشوفة',E.wat.n?E.wat.n+' شهر منذ '+E.wat.first:'لم تُرصد'],['زراعة المحيط 2019→القانون / بعده',E.ring.b!=null?E.ring.b+' ← '+E.ring.a+' ف':'—']];
  return `<div class="dcadv">${fr}
  <div class="dcstat">${st.map(([a,b])=>`<div><span>${a}</span><b>${esc(String(b))}</b></div>`).join('')}</div>
- <h4 class="dch4">الخط الزمني للأدلة</h4>${ev}
+ <h4 class="dch4">الخط الزمني للأدلة</h4>${ev}${dcRadHTML(E.RD)}
  <h4 class="dch4">سحب المياه التقديري من البئر</h4><div class="dcstat dcw"><div><span>الإجمالي منذ 2016</span><b>${dcNum(W.tot)} م³</b></div><div><span>بعد القانون (من 10/2021)</span><b>${dcNum(W.aft)} م³</b></div><div><span>آخر 12 شهر</span><b>${dcNum(W.y12)} م³</b></div><div><span>متوسط يومي حالي</span><b>${dcNum(W.day)} م³/يوم</b></div></div>
  <div class="dcyrs">${yrs.map(y=>`<span><b dir="ltr" data-lat>${y}</b>${dcNum(W.yrs[y])} م³</span>`).join('')}</div>
  <small class="muted">التقدير = المساحة المزروعة شهرياً × البخر-نتح المرجعي لواحة الخارجة × معامل محصول ${W.kc} ÷ كفاءة ري ${W.eff}${W.miss?' · '+W.miss+' شهر بدون صور صالحة غير محسوب':''} · للاسترشاد ولا يغني عن العداد</small>
@@ -11206,7 +11233,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.17-0415';
+const APP_VER='2026.12.19-0248';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

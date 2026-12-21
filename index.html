@@ -7581,8 +7581,8 @@ function kcKml(o){const c=p=>`${(+p[1]).toFixed(8)},${(+p[0]).toFixed(8)},0`;con
 ${F}</Document></kml>`}
 async function kcSave(base,o){saveFile(base+'.kmz',await kcKmz(kcKml(o)))}
 
-function gcKcBuild(F){const fs=F.feats||[];const polys=fs.filter(f=>f.type==='poly'&&f.pts&&f.pts.length>=3);const isW=f=>f.well||polys.length||/بئر|بير|well|اختبار/i.test(f.name||'');const wells=[],points=[];let k=0;
- fs.filter(f=>f.type==='pt'&&f.pts&&f.pts[0]).forEach((f,i)=>{const p=f.pts[0];const o={la:+p[0],lo:+p[1],n:String(f.name||'').trim()};if(isW(f)){k++;if(!o.n)o.n='بئر '+k;o.x=kcIsX(o.n)?1:0;wells.push(o)}else{if(!o.n)o.n='نقطة '+(i+1);points.push(o)}});
+function gcKcBuild(F){const fs=F.feats||[];const polys=fs.filter(f=>f.type==='poly'&&f.pts&&f.pts.length>=3);const wells=[],points=[];let k=0;
+ fs.filter(f=>f.type==='pt'&&f.pts&&f.pts[0]&&gcPtKind(f,polys)!=='v').forEach((f,i)=>{const p=f.pts[0];const o={la:+p[0],lo:+p[1],n:String(f.name||'').trim()};if(gcPtKind(f,polys)==='w'){k++;if(!o.n)o.n='بئر '+k;o.x=kcIsX(o.n)?1:0;wells.push(o)}else{if(!o.n)o.n='نقطة '+(i+1);points.push(o)}});
  const m2=polys.reduce((t,f)=>t+gcArea(f.pts).m2,0);const I=F.info||{};const base=(GC.file||'إحداثيات').replace(/\.[^.]+$/,'');
  return kcKml({name:I.name||base,short:I.file?String(I.file):'',owner:I.name||'',info:[['رقم الملف',I.file],['نوع الترخيص',I.lic],I.file?null:['الملف',GC.file]],plots:polys.map((f,i)=>({n:f.name||('قطعة '+(i+1)),pts:f.pts})),lines:fs.filter(f=>f.type==='line'&&f.pts.length>1).map((f,i)=>({n:f.name||('خط '+(i+1)),pts:f.pts})),wells,points,nw:m2?autoNW({area:{m2}}):0,nx:m2?autoNX({area:{m2}}):0,noZone:m2>0&&catByFed(m2/FED)==='أهالي / أفراد'})}
 
@@ -7648,8 +7648,14 @@ function gc1View(){const D=gc1Cands();const i=D&&D.length?Math.min(GC.oi||0,D.le
  <label for="gc1-in" class="gc1lb">اكتب أو الصق الرقمين</label><textarea class="inp" id="gc1-in" dir="ltr" rows="2" placeholder="${esc(GC1_PH[GC.osys||'']||'')}">${esc(GC.one||'')}</textarea>
  <div class="gc1c"><span class="muted">مثال:</span><button class="chip" data-gc1ex="${GC1_EX}" data-gc1s="red">مصري قديم</button><button class="chip" data-gc1ex="25 16 30 N  30 21 22.34 E" data-gc1s="wgs_dms">درجات ودقايق وثواني</button><button class="chip" data-gc1ex="25.275000, 30.356206" data-gc1s="wgs_dd">عشري</button></div>
  <small class="muted">بيقبل أرقام عربية وإنجليزي، والرموز ° ' " والحروف N E · لو الرقمين معكوسين المحول بيظبطهم</small></div>${res}`}
+/* 21/12 — تصنيف نقاط الملف: نقط حدود الأرض (اللي ملفات KMZ بتحطها جنب المضلع) مش آبار
+ بئر = مكتوب في الاسم «بئر/well/اختبار» أو مُعلَّم بئر · غير كده لو النقطة على رأس من رؤوس الأرض (≤ 1.5 م) أو وصفها «نقطة حدود» ← نقطة حدود وبتتشال (موجودة في نقاط الحدود)
+ غير كده لو وصفها فيه «بئر» ← بئر · وغير كده لو في الملف أرض ← بئر (زي الأول) */
+function gcPtKind(f,polys){const nm=String(f.name||''),ds=String(f.desc||'');if(f.well||/بئر|بير|well|اختبار/i.test(nm))return 'w';
+ const p=f.pts&&f.pts[0];if(p&&polys.some(pl=>pl.pts.some(q=>distM({la:+q[0],lo:+q[1]},{la:+p[0],lo:+p[1]})<=1.5)))return 'v';if(/نقطة حدود|نقطة رقم|boundary|vertex/i.test(ds))return 'v';
+ if(/بئر|بير|well/i.test(ds))return 'w';return polys.length?'w':'p'}
 /* الآبار ومسافات الأمان في ملف المحول */
-function gcSafeBox(F){const fs=F.feats||[];const polys=fs.filter(f=>f.type==='poly'&&f.pts.length>=3);let k=0;const W=fs.filter(f=>f.type==='pt'&&f.pts[0]&&(f.well||polys.length||/بئر|بير|well|اختبار/i.test(f.name||''))).map(f=>{k++;const n=String(f.name||'').trim()||'بئر '+k;return {la:+f.pts[0][0],lo:+f.pts[0][1],n,x:kcIsX(n)?1:0}});
+function gcSafeBox(F){const fs=F.feats||[];const polys=fs.filter(f=>f.type==='poly'&&f.pts.length>=3);let k=0;const W=fs.filter(f=>f.type==='pt'&&f.pts[0]&&gcPtKind(f,polys)==='w').map(f=>{k++;const n=String(f.name||'').trim()||'بئر '+k;return {la:+f.pts[0][0],lo:+f.pts[0][1],n,x:kcIsX(n)?1:0}});
  const NW=W.filter(w=>!w.x);const m2=polys.reduce((t,f)=>t+gcArea(f.pts).m2,0);if(!W.length&&!m2)return '';const bad=kcPairs(W,1).filter(p=>p.d<SAFE_M);const near=NW.map(q=>kcNear(q,W)).filter(Boolean);const mn=near.length?Math.min(...near.map(x=>x.d)):null;
  const r={area:{m2}};const a=m2?autoNW(r):0,x=m2?autoNX(r):0;
  return `<div class="card sfcard"><h3>الآبار ومسافات الأمان <small>1 كم بين كل بئرين · البئر الاختباري مستثنى</small></h3>
@@ -11250,7 +11256,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.19-0326';
+const APP_VER='2026.12.21-1357';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

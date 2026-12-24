@@ -5840,7 +5840,7 @@ const fldHasB=b=>b&&Array.isArray(b.pts)&&b.pts.length>=3;
 function fldAll(rid){const x=wbrX(rid);const A=x&&Array.isArray(x.fld)?x.fld.slice():[];if(rid&&typeof vrs==='function'){const v=vrs()[+rid];if(v&&Array.isArray(v.fld))A.push(...v.fld)}return A}
 function fldList(rid,pl){const L=fldAll(rid).filter(b=>(b.pl||'')===(pl||''));return L.length?L.sort((a,b)=>a.d<b.d?-1:1):undefined}
 function fldBoxes(rid){const L=fldAll(rid).filter(b=>fldHasB(b)&&+b.f>0&&+b.bf>0);return L.length?L.sort((a,b)=>a.d<b.d?-1:1):null}
-function fldPlant(b){const t=Date.parse(b.d+'T00:00:00Z')-Math.round(+b.age*30.4375)*864e5;return new Date(t).toISOString().slice(0,10)}
+function fldPlant(b){if(b.s)return b.s;const t=Date.parse(b.d+'T00:00:00Z')-Math.round(+b.age*30.4375)*864e5;return new Date(t).toISOString().slice(0,10)}
 /* 22/12 — قرار المستخدم: الأشجار والنخيل زراعة دائمة · مساحتها لا تقل بعد ما تثبت، وتزيد عادي
  بيتطبق على «دائم الخضرة» من القمر الصناعي بس لو الأشجار متأكدة (بستان مؤكد من صورة عالية الدقة orchOf) · لأن البرسيم والزراعة المستمرة بتبان دائمة الخضرة برضه (طلب 820)
  الثبوت = أقل مساحة أشجار في 6 شهور صالحة متتالية (عشان شهر واحد عالي مايتحسبش) · من الشهر اللي بعده، أي شهر القمر الصناعي يرصد فيه أشجار أقل بتتحسب بالمساحة الثابتة
@@ -5889,7 +5889,7 @@ function fldTblHTML(k,ed){const st=fldStore(k);const XP=st?st.XP:[];const today=
   <div class="fld"><label for="fl-ty">نوع الزراعة <span class="req">*</span></label><select class="inp" id="fl-ty">${Object.entries(FLD_TY).map(([a,b])=>`<option value="${a}">${b}</option>`).join('')}</select></div>
   <div class="fld"><label for="fl-age">العمر وقت المعاينة (شهر) <span class="req">*</span></label><input class="inp num" id="fl-age" inputmode="decimal" placeholder="مثلاً 6"></div>
   <div class="fld"><label for="fl-f">المساحة المنزرعة (فدان)</label><input class="inp num" id="fl-f" inputmode="decimal" placeholder="تتحسب من البوكس"></div>
-  <div class="fld"><label>تاريخ الزراعة المقدّر</label><div class="fldpl" id="fl-p">—</div></div>
+  <div class="fld"><label for="fl-s">تاريخ بدء الزراعة التقديري</label><input class="inp" id="fl-s" type="date" max="${today}"><small class="muted">لو شايفه على Google Earth اكتبه هنا والعمر يتحسب لوحده</small></div>
   <div class="fld fldw"><label for="fl-n">ملاحظات</label><input class="inp" id="fl-n" placeholder="مثلاً: زيتون حديث · نخيل صغير"></div>
   <div class="fld fldw"><label for="fl-file">حدود القطعة (بوكس) من Google Earth · KMZ / KML / Excel <small class="muted">(اختياري، ويُفضّل)</small></label><input class="inp" type="file" id="fl-file" accept=".kmz,.kml,.xlsx,.xls,.csv,.txt,.json,.geojson"><small class="muted">لما ترفع البوكس، المساحة بتتملا منه لو سبتها فاضية، والقطعة بتتحسب مكانياً: جوه البوكس الأكبر بين القمر الصناعي والمعاينة بالعمر، وبره البوكسات القمر الصناعي بس، من غير ما أي جزء يتحسب مرتين.</small></div>
   <div class="fld fldw"><button type="button" class="btn pri" data-fldadd="${k}">＋ إضافة سطر المعاينة</button></div></div></div>`;
@@ -5906,15 +5906,19 @@ function fldOpen(k){const st=fldStore(k);if(!st)return toast('شغّل الفح�
   <small class="muted">بعد الإضافة أعد «حساب المساحات المنزرعة» عشان التوزيع يدخل في الجداول والمطالبة.</small></div></div>`};
  draw();FLD_DRAW=draw}
 let FLD_DRAW=null;
-function fldUpd(){const de=$('#fl-d'),ae=$('#fl-age'),pe=$('#fl-p');if(!de||!ae||!pe)return;const d=de.value,a=parseFloat(String(ae.value).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)));pe.textContent=d&&a>0?dcDMY(fldPlant({d,age:a})):'—'}
-document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='fl-d'||id==='fl-age')fldUpd()});
+/* 24/12 — العمر وتاريخ البدء مربوطين: أي واحد يتكتب والتاني يتحسب · تاريخ البدء المكتوب بيتحفظ زي ما هو (b.s) */
+function fldUpd(src){const de=$('#fl-d'),ae=$('#fl-age'),se=$('#fl-s');if(!de||!ae||!se)return;const d=de.value;
+ if(src==='fl-s')se.dataset.man=se.value?'1':'';else if(src==='fl-age')se.dataset.man='';
+ if(se.dataset.man){ae.value=d&&se.value&&se.value<d?String(Math.max(0.1,Math.round((Date.parse(d)-Date.parse(se.value))/864e5/30.4375*10)/10)):'';return}
+ const a=parseFloat(String(ae.value).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(',','.'));const v=d&&a>0&&a<=600?fldPlant({d,age:a}):'';if(se.value!==v)se.value=v}
+document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id==='fl-d'||id==='fl-age'||id==='fl-s')fldUpd(id)});
 function fldRedraw(k){k=String(k);const rid=k==='tool'?null:+(k[0]==='v'?k.slice(1):k);const e=rid?document.getElementById('fvp-'+rid):null;
  if(e&&typeof vrs==='function'&&vrs()[rid]){const h=fvPanel(vrs()[rid]);if(h)e.outerHTML=h;else e.remove()}
  if(k[0]!=='v'&&FLD_DRAW)FLD_DRAW()}
 async function fldAdd(k,btn){const st=fldStore(k);if(!st)return toast('شغّل الفحص الأول');if(!st.ed)return toast('تسجيل المعاينة لمهندس المتغيرات والأدمن قبل إصدار المطالبة');
  const n=v=>parseFloat(String(v||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(',','.'));
  const d=($('#fl-d')||{}).value,age=n(($('#fl-age')||{}).value),plE=$('#fl-pl');let f=n(($('#fl-f')||{}).value),pl=plE?plE.value:'';
- if(!d||d>todayISO())return toast('اكتب تاريخ المعاينة');if(!(age>0&&age<=600))return toast('اكتب العمر المقدّر بالشهور');
+ if(!d||d>todayISO())return toast('اكتب تاريخ المعاينة');const se=$('#fl-s'),sd=se&&se.dataset.man?se.value:'';if(sd&&sd>=d)return toast('تاريخ بدء الزراعة لازم يكون قبل تاريخ المعاينة');if(!(age>0&&age<=600))return toast('اكتب العمر المقدّر بالشهور');
  const fi=$('#fl-file'),file=fi&&fi.files&&fi.files[0];let bx=null;
  if(file){if(btn)btn.disabled=true;let g;try{g=await parseCoordFile(file)}catch(e){if(btn)btn.disabled=false;return toast('تعذر قراءة ملف الحدود: '+(e&&e.message||e))}if(btn)btn.disabled=false;
   if(!g||!g.polys||!g.polys.length)return toast('ملف الحدود مافيهوش حيز (3 نقط على الأقل)');if(g.polys.length>1)toast('الملف فيه أكتر من حيز · اتاخد الأول بس · ارفع كل بوكس في سطر لوحده',5000);
@@ -5928,7 +5932,7 @@ async function fldAdd(k,btn){const st=fldStore(k);if(!st)return toast('شغّل 
   bx={pts:P,bf:satR2(satFed(m2)),file:String(file.name).slice(0,120)};pl=best;if(!(f>0))f=bx.bf}
  const XQ=pl?st.XP.find(q=>q.k===pl):null,land=bx?bx.bf:XQ?+XQ.fed:st.k[0]==='v'&&st.poly?satR2(satFed(polyM2(st.poly))):+((st.x.var&&st.x.var.land)||0);
  if(!(f>0))return toast('اكتب المساحة المنزرعة بالفدان أو ارفع حدود البوكس');if(land&&f>land+0.01)return toast((bx?'المساحة أكبر من مساحة البوكس (':'المساحة أكبر من مساحة الأرض (')+land+' ف)');
- const row={d,...(pl?{pl}:{}),f:+f.toFixed(2),age:+age.toFixed(1),ty:($('#fl-ty')||{}).value||'tree',note:(($('#fl-n')||{}).value||'').trim().slice(0,200),...(bx||{}),by:(me()||{}).n||'',at:new Date().toISOString()};
+ const row={d,...(sd?{s:sd}:{}),...(pl?{pl}:{}),f:+f.toFixed(2),age:+age.toFixed(1),ty:($('#fl-ty')||{}).value||'tree',note:(($('#fl-n')||{}).value||'').trim().slice(0,200),...(bx||{}),by:(me()||{}).n||'',at:new Date().toISOString()};
  st.x.fld=Array.isArray(st.x.fld)?st.x.fld:[];st.x.fld.push(row);
  if(st.k[0]==='v')vrLog(st.v,`معاينة ميدانية ${fD(d)}: ${FLD_TY[row.ty]||''} ${row.f} فدان عمر ${row.age} شهر${bx?' · بوكس '+bx.bf+' فدان من '+bx.file:''}`);
  st.save();toast('✓ اتسجلت المعاينة · '+(st.k[0]==='v'?'شغّل التحليل المختوم تاني':'أعد حساب المساحات'),5000);fldRedraw(k)}
@@ -7201,9 +7205,13 @@ const BAS_T={crop:'من بدء الزراعات (تلقائي من القمر ا
 function basisDate(v){const k=v.basis;if(k==='crop')return {d:v.sat&&v.sat.from,src:'sat'};const M=(v.bd||{})[k];if(k==='lend'){if(v.snap.lend)return {d:v.snap.lend,src:'rec'};return M?{d:M.d,src:'man',ref:M.ref}:{d:null}}
  if(k==='paid'){const p=paidPrev(v);if(p)return {d:p.next,src:'rec',p};return M?{d:M.d,src:'man',ref:M.ref}:{d:null}}return {d:null}}
 function clmFrom(v){const S=v&&v.sat;if(!S)return null;const b=basisDate(v);if(!b.d)return null;return b.d>S.from?b.d:S.from}
+const samePoly=(a,b)=>a.length===b.length&&a.every((p,i)=>Math.abs(p[0]-b[i][0])<1e-5&&Math.abs(p[1]-b[i][1])<1e-5);
+const fldSig=L=>JSON.stringify((L||[]).map(b=>JSON.stringify([b.d,b.pl||'',+b.f,+b.age,b.ty,b.s||'',+b.bf||0,b.pts||0])).sort());
 function clmReady(v,ctx){const S=v&&v.sat;if(!v||!v.to)return {ok:0,t:'تاريخ تقديم الطلب غير مسجل'};if(!S||!S.months||!S.months.length)return {ok:0,t:'لا يوجد تحليل قمر صناعي',run:1};
  if(!S.auto)return {ok:0,t:'التحليل الحالي قديم (قبل التحديد التلقائي لتاريخ البدء)',run:1};if(S.to<v.to)return {ok:0,t:'التحليل لا يغطي حتى تاريخ تقديم الطلب',run:1};
  if(SEAL_ON()&&!(S.seals&&S.seals.length))return {ok:0,t:'التحليل الحالي غير مختوم رقمياً (أُجري قبل نظام الختم)',run:1};
+ {const P=satPoly(v.rid);if(P&&S.poly&&!samePoly(P,S.poly))return {ok:0,t:'حدود الأرض اتغيرت بعد آخر تحليل (اللي اتحلل '+satFed(polyM2(S.poly)).toFixed(2)+' ف · الحدود الحالية '+satFed(polyM2(P)).toFixed(2)+' ف)',run:1};
+  if([['',S],...xpL(v).map(x=>[x.k,x.sat])].some(([k,T])=>T&&fldSig(fldList(v.rid,k))!==fldSig(T.fld)))return {ok:0,t:'المعاينة الميدانية اتغيرت بعد آخر تحليل',run:1}}
  if(!S.ls)return {ok:0,t:'لم يتم التأكيد بقمر Landsat المستقل بعد',run:2};
  {const X=xpL(v);if((S.xk||'')!==xpKeys(v))return {ok:0,t:X.length?'اتضافت أو اتشالت قطعة أرض إضافية بعد آخر تحليل · شغّل التحليل المختوم تاني عشان القطع كلها تتحلل مع بعض':'اتشالت القطعة الإضافية بعد آخر تحليل · شغّل التحليل المختوم تاني',run:1};
   for(const x of X){const T=x.sat;if(!T||!T.months||!T.months.length||T.from!==S.from||T.to!==S.to)return {ok:0,t:'«'+x.n+'» لسه ماتحللتش مع الأرض الأصلية · شغّل التحليل المختوم تاني',run:1};if(SEAL_ON()&&!(T.seals&&T.seals.length))return {ok:0,t:'تحليل «'+x.n+'» غير مختوم رقمياً',run:1};if(!T.ls)return {ok:0,t:'«'+x.n+'» لم تتأكد بقمر Landsat بعد',run:2}}}
@@ -7220,7 +7228,7 @@ function basisBox(v,rev){const S=v.sat&&v.sat.auto?v.sat:null;if(!S&&!rev)return
  ${o('paid',`${BAS_T.paid} ${pp?`<b>${fD(pp.next)}</b> <small>اليوم التالي لنهاية المطالبة ${esc(pp.cno||'')} المسددة</small>`:'<small>لا توجد مطالبة مسددة بالمنظومة · يُكتب مع المرجع</small>'}`)}</div>${extra}
  ${v.basis&&(d||basisDate(v).d)?`<div class="basres">بداية الفترة المعتمدة: <b>${fD(d||basisDate(v).d)}</b>${S&&basisDate(v).d&&basisDate(v).d<S.from&&v.basis!=='crop'?' <small>(أول زراعات بعد التاريخ المحدد)</small>':''}</div>`:''}</div>`}
 function clmReadyBox(v){const k=clmReady(v);const S=v.sat;
- if(k.ok){const L=S.ls||{};const nL=(L.months||[]).filter(x=>x.f!=null).length;return `<div class="sealok"><b>${S.seals&&S.seals.length?'🔒 تحليل مختوم رقمياً':'تحليل محلي (وضع الاختبار بدون سحابة)'}</b><span>${S.seals&&S.seals.length?S.seals.length+' ختم · ':''}Sentinel-2 (10 م)${L.err?' · <span style="color:var(--warn)">تعذر التأكيد بـ Landsat: '+esc(satErr(L.err))+'</span>':' + Landsat (30 م) · '+nL+' شهر للتأكيد'} · حُسب ${fD((S.at||'').slice(0,10))} بواسطة ${esc(S.by||'')}</span></div>`}
+ if(k.ok){const L=S.ls||{};const nL=(L.months||[]).filter(x=>x.f!=null).length;return `<div class="sealok"><b>${S.seals&&S.seals.length?'🔒 تحليل مختوم رقمياً':'تحليل محلي (وضع الاختبار بدون سحابة)'}</b><span>${S.seals&&S.seals.length?S.seals.length+' ختم · ':''}Sentinel-2 (10 م)${L.err?' · <span style="color:var(--warn)">تعذر التأكيد بـ Landsat: '+esc(satErr(L.err))+'</span>':' + Landsat (30 م) · '+nL+' شهر للتأكيد'} · حُسب ${fD((S.at||'').slice(0,10))} بواسطة ${esc(S.by||'')}</span>${canAnalyze()&&!['pay','paid'].includes((vrs()[v.rid]||v).st)?`<div id="clsat" style="flex-basis:100%"><button type="button" class="btn sm" data-clsat="${v.rid}|all" data-clredo="1">🔄 إعادة التحليل المختوم (يحل محل الحالي)</button><div class="satbox" hidden></div></div>`:''}</div>`}
  return `<div class="card clsatc" id="clsat"><h3>📡 التحليل المختوم مطلوب قبل الإصدار</h3><p class="muted" style="margin:0 0 8px">${esc(k.t)} · المطالبة لا تصدر إلا من تحليل قمر صناعي يُحفظ على السيرفر كما هو ويُختم رقمياً، ثم يتأكد تلقائياً بقمر Landsat المستقل · لا توجد أي خانة تُكتب باليد.</p>
  <div class="kv"><div><span>الفترة</span><b>${(()=>{const o=vrs()[v.rid]||v;const d=o.basis&&o.basis!=='crop'?basisDate(o).d:null;return d?esc(BAS_T[o.basis])+' '+fD(d):'من أول صورة قمر صناعي تُظهر زراعات'})()} ← ${fD(v.to)} (تاريخ تقديم الطلب)</b></div></div>
  <button type="button" class="btn pri" data-clsat="${v.rid}|${k.run===2?'ls':'all'}" style="margin-top:8px">${k.run===2?'🛰 التأكيد بقمر Landsat':'📡 تشغيل التحليل المختوم + التأكيد بقمر Landsat'}</button><div class="satbox" hidden></div></div>`}
@@ -7326,7 +7334,7 @@ function mapLayers(X,Y){let g='';const k111=111320*Math.cos(25.4*Math.PI/180);
  return g}
 function f17Click(t){let el;
  if(el=t.closest('[data-satjump]')){const e=document.querySelector('#vrsat');if(e)e.scrollIntoView({block:'start',behavior:'smooth'});return true}
- if(el=t.closest('[data-clsat]')){const [rid,m]=el.dataset.clsat.split('|');clmSatRun(+rid,m);return true}
+ if(el=t.closest('[data-clsat]')){const [rid,m]=el.dataset.clsat.split('|');if(el.dataset.clredo){if(!confirm('إعادة التحليل المختوم؟ التحليل الجديد هيتختم ويحل محل الحالي، وبياخد من حصة صور القمر الصناعي.'))return true;const w=vrs()[+rid];if(w)vrLog(w,'طلب إعادة التحليل المختوم')}clmSatRun(+rid,m);return true}
  if(el=t.closest('[data-basis]')){const [rid,k]=el.dataset.basis.split('|');const v=vrs()[+rid];if(v&&basEd(v)){const rv=!!$('#vr-nt');if(rv)v.nt=$('#vr-nt').value;v.basis=k;v.from=clmFrom(v);vrLog(v,'تحديد أساس بداية الفترة: '+BAS_T[k]+(v.from?' · '+fD(v.from):''));vrSave(v,'بداية الفترة');rv?vrReview(+rid):vrClaimModal(+rid);if(k!=='crop'&&!basisDate(v).d)setTimeout(()=>{const e=$('#bs-d');if(e){e.focus();e.scrollIntoView({block:'center'})}},60)}return true}
  if(el=t.closest('[data-bsave]')){const v=vrs()[+el.dataset.bsave];if(!v||!basEd(v))return true;const rv=!!$('#vr-nt');if(rv)v.nt=$('#vr-nt').value;const d=$('#bs-d').value,rf=($('#bs-ref').value||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return toast('اكتب التاريخ'),true;if(d>v.to||d>todayISO())return toast('التاريخ بعد تاريخ تقديم الطلب'),true;if(rf.length<3)return toast('المستند / المرجع إلزامي'),true;(v.bd=v.bd||{})[v.basis]={d,ref:rf,by:me().n,at:new Date().toISOString()};v.from=clmFrom(v);vrLog(v,'تسجيل تاريخ بداية الفترة يدوياً ('+BAS_T[v.basis]+'): '+fD(d)+' · المستند: '+rf);vrSave(v,'تاريخ البداية');rv?vrReview(+v.rid):vrClaimModal(+v.rid);toast('✓ تم حفظ تاريخ بداية الفترة');return true}
  if(el=t.closest('[data-imprep]')){impactReport(+el.dataset.imprep);return true}
@@ -11294,7 +11302,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.22-1738';
+const APP_VER='2026.12.24-1513';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

@@ -11304,7 +11304,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.24-1531';
+const APP_VER='2026.12.24-1555';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -12047,21 +12047,19 @@ function wellRel(P,pt){if(!P||P.length<3||!pt||!isFinite(+pt.la))return null;con
 function wellRelTxt(r){if(!r)return '';if(r.c)return 'لم يُحدد إحداثي للبئر · الصور حول مركز الأرض';return r.ins?`داخل حدود الأرض · على بعد ${r.d} م من أقرب حد`:`خارج حدود الأرض · على بعد ${r.d} م من أقرب حد`}
 /* بطاقة حدود الأرض: المساحة بالفدان والقيراط والسهم · المحيط · الإحداثيات عشرية ودرجات · رمز QR للموقع */
 const dmsTxt=(v,pos,neg)=>{const a=Math.abs(+v),d=Math.floor(a),mf=(a-d)*60,m=Math.floor(mf),sx=((mf-m)*60).toFixed(2);return `<bdi dir="ltr" class="dms">${d}° ${String(m).padStart(2,'0')}′ ${sx.padStart(5,'0')}″ ${+v>=0?pos:neg}</bdi>`};/* الإحداثيات بالدرجات والدقائق والثواني تُكتب من اليسار لليمين (قرار المستخدم 7/12) */
-/* 24/12 — رمز QR يفتح صفحة land.html بأركان الأرض ونقطة البئر · الإحداثيات بعد # فمش بتتبعت لأي سيرفر · من غير أي بيانات عن صاحب الطلب */
-function landUrl(P,w){const e=v=>Math.round(+v*1e6);let a=0,o=0;const p=P.map(q=>{const x=e(q[0]),y=e(q[1]),t=(x-a).toString(36)+'.'+(y-o).toString(36);a=x;o=y;return t}).join('_');
- return 'https://wells.osama-badry.com/land.html#p='+p+(w?'&w='+e(w.la).toString(36)+'.'+e(w.lo).toString(36):'')}
 /* نقطة البئر للبطاقة: المحددة في فحص تاريخ الحفر، وإلا إحداثي البئر المسجل في الطلب */
 function wellPt(r,pt){if(pt&&!pt.c&&isFinite(+pt.la))return pt;const c=r&&(r.coords||[]).find(x=>x[2]);return c?{la:+c[0],lo:+c[1]}:pt}
 function satBoundHTML(P,pt,land){if(!P||P.length<3)return '';const A=polyM2(P);const la0=P.reduce((a,p)=>a+ +p[0],0)/P.length,[kx,ky]=geoK(la0);let per=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];per+=Math.hypot((b[1]-a[1])*kx,(b[0]-a[0])*ky)}
  const f=Math.floor(A/FED),qf=(A-f*FED)/QIR,q=Math.floor(qf),sh=((qf-q)*24).toFixed(2);const cla=P.reduce((a,p)=>a+ +p[0],0)/P.length,clo=P.reduce((a,p)=>a+ +p[1],0)/P.length;const R=wellRel(P,pt);
- const url=landUrl(P,pt&&!pt.c?pt:null);
+ /* 24/12 — قرار المستخدم: مفيش أي رابط للمنظومة في الرمز · يفتح Google Earth مباشرة على البئر، ولو مش مسجل فعلى مركز الأرض */
+ const hw=pt&&!pt.c,url='https://earth.google.com/web/search/'+(hw?(+pt.la).toFixed(6)+','+(+pt.lo).toFixed(6):cla.toFixed(6)+','+clo.toFixed(6));
  return `<h4>بطاقة حدود الأرض (WGS84)</h4><div class="bdcard"><table class="saty bdtb"><tbody>
   <tr><td>المساحة</td><td class="num"><b>${(A/FED).toFixed(3)} فدان</b> · ${Math.round(A).toLocaleString('en-US')} م²</td></tr>
   <tr><td>المساحة بالفدان والقيراط والسهم</td><td>${f} فدان و ${q} قيراط و ${sh} سهم <small>(الفدان = ${FED} م²)</small></td></tr>
   <tr><td>المحيط</td><td class="num">${per.toFixed(1)} م · ${P.length} نقطة حدود</td></tr>
   <tr><td>إحداثي المركز</td><td><bdi dir="ltr" class="latn">${cla.toFixed(6)}, ${clo.toFixed(6)}</bdi></td></tr>
   ${pt&&!pt.c?`<tr><td>إحداثي البئر</td><td><bdi dir="ltr" class="latn">${(+pt.la).toFixed(6)}, ${(+pt.lo).toFixed(6)}</bdi></td></tr><tr><td>موقع البئر من الأرض</td><td><b>${wellRelTxt(R)}</b></td></tr>`:''}
- </tbody></table><div class="bdqr"><div class="qrph"${window.qrcode?'':` data-qr="${url}"`}>${window.qrcode?qrSvg(url):''}</div><small>امسح الرمز: أركان الأرض ${pt&&!pt.c?'ونقطة البئر ':''}على الخريطة (إحداثيات فقط)</small></div></div>
+ </tbody></table><div class="bdqr"><div class="qrph"${window.qrcode?'':` data-qr="${url}"`}>${window.qrcode?qrSvg(url):''}</div><small>رمز QR يفتح ${hw?'موقع البئر':'مركز الأرض'} على Google Earth</small></div></div>
  <table class="saty bdpts"><thead><tr><th>النقطة</th><th>خط العرض (عشري)</th><th>خط الطول (عشري)</th><th>خط العرض (درجات)</th><th>خط الطول (درجات)</th></tr></thead><tbody>${P.map((p,i)=>`<tr><td>${i+1}</td><td class="latn">${(+p[0]).toFixed(6)}</td><td class="latn">${(+p[1]).toFixed(6)}</td><td class="latn">${dmsTxt(p[0],'N','S')}</td><td class="latn">${dmsTxt(p[1],'E','W')}</td></tr>`).join('')}${pt&&!pt.c?`<tr><td><b>البئر</b></td><td class="latn">${(+pt.la).toFixed(6)}</td><td class="latn">${(+pt.lo).toFixed(6)}</td><td class="latn">${dmsTxt(pt.la,'N','S')}</td><td class="latn">${dmsTxt(pt.lo,'E','W')}</td></tr>`:''}</tbody></table>
  <div class="srnote">المساحة محسوبة من إحداثيات الحدود المسلّمة (WGS84) على سطح الأرض · هامش رسم الحد ±5 م يعادل نحو ±${(per*5/FED).toFixed(2)} فدان من مساحة الأرض.</div>`}
 let QRL=null;function qrLoad(){return QRL||(QRL=new Promise((ok,no)=>{if(window.qrcode)return ok();const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)}))}

@@ -7212,6 +7212,7 @@ const fldSig=L=>JSON.stringify((L||[]).map(b=>JSON.stringify([b.d,b.pl||'',+b.f,
 function clmReady(v,ctx){const S=v&&v.sat;if(!v||!v.to)return {ok:0,t:'تاريخ تقديم الطلب غير مسجل'};if(!S||!S.months||!S.months.length)return {ok:0,t:'لا يوجد تحليل قمر صناعي',run:1};
  if(!S.auto)return {ok:0,t:'التحليل الحالي قديم (قبل التحديد التلقائي لتاريخ البدء)',run:1};if(S.to<v.to)return {ok:0,t:'التحليل لا يغطي حتى تاريخ تقديم الطلب',run:1};
  if(SEAL_ON()&&!(S.seals&&S.seals.length))return {ok:0,t:'التحليل الحالي غير مختوم رقمياً (أُجري قبل نظام الختم)',run:1};
+ {const pe=addDays(SAT_REG,-1);if([S,...xpL(v).map(x=>x.sat)].some(T=>T&&T.months&&T.months.some(x=>x.p==='pre'&&x.b!==pe)))return {ok:0,t:'التحليل اتعمل بتاريخ قديم لبدء العمل باللائحة · شغّل التحليل المختوم تاني',run:1}}
  {const P=satPoly(v.rid);if(P&&S.poly&&!samePoly(P,S.poly))return {ok:0,t:'حدود الأرض اتغيرت بعد آخر تحليل (اللي اتحلل '+satFed(polyM2(S.poly)).toFixed(2)+' ف · الحدود الحالية '+satFed(polyM2(P)).toFixed(2)+' ف)',run:1};
   if([['',S],...xpL(v).map(x=>[x.k,x.sat])].some(([k,T])=>T&&fldSig(fldList(v.rid,k))!==fldSig(T.fld)))return {ok:0,t:'المعاينة الميدانية اتغيرت بعد آخر تحليل',run:1}}
  if(!S.ls)return {ok:0,t:'لم يتم التأكيد بقمر Landsat المستقل بعد',run:2};
@@ -11304,7 +11305,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.24-1555';
+const APP_VER='2026.12.27-1510';
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
@@ -11869,8 +11870,9 @@ const SAT_ERR={cdse_down:'خدمة الأقمار الصناعية الأورو�
 const satFed=m2=>m2/4200.83;
 const SATMN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 /* بدء العمل باللائحة التنفيذية لقانون الموارد المائية والري 147/2021
-   (قرار رئيس مجلس الوزراء رقم 81 لسنة 2023 بتاريخ 4/1/2023 · يُعمل به من اليوم التالي لنشره بالجريدة الرسمية) */
-const SAT_REG='2023-01-06',SAT_RD=+SAT_REG.slice(8),SAT_PRE_T=(SAT_RD-1)+' يناير 2023',SAT_POST_T=SAT_RD+' يناير 2023',SAT_PRE_S=(SAT_RD-1)+'/1',SAT_POST_S=SAT_RD+'/1';
+   (قرار رئيس مجلس الوزراء رقم 81 لسنة 2023 · الجريدة الرسمية العدد 52 مكرر (هـ) في 4/1/2023
+   ويُعمل به من اليوم التالي لنشره = 5/1/2023) */
+const SAT_REG='2023-01-05',SAT_RD=+SAT_REG.slice(8),SAT_PRE_T=(SAT_RD-1)+' يناير 2023',SAT_POST_T=SAT_RD+' يناير 2023',SAT_PRE_S=(SAT_RD-1)+'/1',SAT_POST_S=SAT_RD+'/1';
 const LAW_REF='قانون الموارد المائية والري رقم 147 لسنة 2021 ولائحته التنفيذية الصادرة بقرار رئيس مجلس الوزراء رقم 81 لسنة 2023';
 const satD=d=>{const[y,m,x]=d.split('-');return +x+'/'+ +m+'/'+y};
 const satLast=m=>{const[y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo,0)).getUTCDate()};

@@ -172,7 +172,7 @@ if(!N.length)return{si:[0],nd:[0],bare:[0],dataMask:[0]};var bare=med(N)<0.2?1:0
     //    الشهر الأول والأخير يُحسبان من/حتى التاريخ المحدد فقط، ويناير 2023 يُقسم عند تاريخ بدء العمل باللائحة التنفيذية (6 يناير 2023 افتراضياً، أو ما يرسله التطبيق في reg)
     const lat = ring[0][1], rx = RES / (111320 * Math.cos(lat * Math.PI / 180)), ry = RES / 110540;
     const PWQ = Number(b.pw) === 1 && Number(b.v) >= 6; // 17/12: التطبيق الجديد بيطلب وزن بكسلات الحدود بنسبة الجزء اللي جوه الأرض
-    const REG = typeof b.reg === "string" && /^2023-01-(0[5-9]|1[0-9]|2[0-9])$/.test(b.reg) ? b.reg : "2023-01-06";
+    const REG = typeof b.reg === "string" && /^2023-01-(0[5-9]|1[0-9]|2[0-9])$/.test(b.reg) ? b.reg : "2023-01-05";
     const pad = (n: number) => String(n).padStart(2, "0");
     const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
     type Seg = { m: string; a: string; b: string; part: string; full: boolean };
@@ -182,7 +182,7 @@ if(!N.length)return{si:[0],nd:[0],bare:[0],dataMask:[0]};var bare=med(N)<0.2?1:0
       const m = `${y}-${pad(mo)}`, f0 = `${m}-01`, l0 = `${m}-${pad(lastDay(y, mo))}`;
       const a = from > f0 ? from : f0, e = to < l0 ? to : l0;
       if (a < REG && e >= REG) {
-        segs.push({ m, a, b: "2023-01-05", part: "pre", full: false });
+        segs.push({ m, a, b: new Date(Date.parse(REG) - 864e5).toISOString().slice(0, 10), part: "pre", full: false });
         segs.push({ m, a: REG, b: e, part: "post", full: false });
       } else segs.push({ m, a, b: e, part: "", full: a === f0 && e === l0 });
       if (++mo > 12) { mo = 1; y++; }

@@ -11306,8 +11306,8 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.30-1728';
-{const b=document.getElementById('verbadge');if(b)b.innerHTML='الإصدار <bdi dir="ltr">'+APP_VER+'</bdi>'}
+const APP_VER='2026.12.30-1730';
+{const b=document.getElementById('verbadge');const m=APP_VER.match(/^(\d+)\.(\d+)\.(\d+)-(\d\d)(\d\d)/);if(b&&m)b.innerHTML=`الإصدار <bdi dir="ltr">${m[3]}/${m[2]}/${m[1]}</bdi> · <bdi dir="ltr">${m[4]}:${m[5]}</bdi>`}
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */

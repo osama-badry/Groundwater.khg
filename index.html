@@ -5708,19 +5708,33 @@ async function wbList(pt){const L=await wbCfg();const la=+pt.la,lo=+pt.lo;const 
   const ni=L.indexOf(r)+1;i=ni>i?ni:i+1}
  return out.sort((p,q)=>(p.sd||p.rd)<(q.sd||q.rd)?-1:1)}
 const wbLd=u=>new Promise(z=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>z(im);im.onerror=()=>z(null);im.src=u});
+/* 30/12 — تكبير عالي الجودة للعرض: Lanczos3 + شحذ خفيف على بكسلات الأرشيف الأصلية · لا يضيف أي تفاصيل (الرصد الآلي والقياس بيشتغلوا على الأصل) */
+function wbUp(src,sx,sy,sw,sh,dw,dh){const o=document.createElement('canvas');o.width=dw;o.height=dh;const og=o.getContext('2d');
+ try{const X0=Math.max(0,Math.floor(sx)-4),Y0=Math.max(0,Math.floor(sy)-4),X1=Math.min(src.width,Math.ceil(sx+sw)+4),Y1=Math.min(src.height,Math.ceil(sy+sh)+4),W=X1-X0,H=Y1-Y0;
+ const D=src.getContext('2d').getImageData(X0,Y0,W,H).data,A=new Float32Array(W*H*3);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let c=0;c<3;c++){let b=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)b+=D[(Math.min(H-1,Math.max(0,y+j))*W+Math.min(W-1,Math.max(0,x+i)))*4+c]*(2-Math.abs(i))*(2-Math.abs(j));const v=D[(y*W+x)*4+c];A[(y*W+x)*3+c]=v+0.45*(v-b/16)}
+ const L=t=>{t=Math.abs(t);if(t<1e-6)return 1;if(t>=3)return 0;const a=Math.PI*t;return 3*Math.sin(a)*Math.sin(a/3)/(a*a)};
+ const tab=(n,off,len,max)=>Array.from({length:n},(_,i)=>{const u=off+(i+.5)*len/n-.5,a=Math.floor(u)-2,I=[],K=[];let t=0;for(let q=0;q<6;q++){const w=L(u-a-q);I.push(Math.min(max-1,Math.max(0,a+q)));K.push(w);t+=w}return [I,K.map(w=>w/t)]});
+ const TX=tab(dw,sx-X0,sw,W),TY=tab(dh,sy-Y0,sh,H),M=new Float32Array(dw*H*3);
+ for(let y=0;y<H;y++)for(let x=0;x<dw;x++){const [I,K]=TX[x];let r=0,g=0,b=0;for(let q=0;q<6;q++){const j=(y*W+I[q])*3,k=K[q];r+=A[j]*k;g+=A[j+1]*k;b+=A[j+2]*k}const d=(y*dw+x)*3;M[d]=r;M[d+1]=g;M[d+2]=b}
+ const R=og.createImageData(dw,dh),O=R.data;
+ for(let y=0;y<dh;y++){const [I,K]=TY[y];for(let x=0;x<dw;x++){let r=0,g=0,b=0;for(let q=0;q<6;q++){const j=(I[q]*dw+x)*3,k=K[q];r+=M[j]*k;g+=M[j+1]*k;b+=M[j+2]*k}const d=(y*dw+x)*4;O[d]=r;O[d+1]=g;O[d+2]=b;O[d+3]=255}}
+ og.putImageData(R,0,0)}catch(_){og.imageSmoothingQuality='high';og.drawImage(src,sx,sy,sw,sh,0,0,dw,dh)}
+ return o}
 async function wbImg(k,P,pt,mg){const key=k+'|'+(mg||'')+'|'+(P?P.map(p=>p.join(',')).join(';'):'')+'|'+(pt?pt.la+','+pt.lo:'');if(WBK.img[key])return WBK.img[key];
  const pts=(P||[]).map(p=>[+p[0],+p[1]]);if(pt)pts.push([+pt.la,+pt.lo]);if(!pts.length)return null;const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const cla=(Math.min(...la)+Math.max(...la))/2;const MG=+mg||70;const mla=MG/110540,mlo=MG/(111320*Math.cos(cla*Math.PI/180));
  const B=[Math.min(...la)-mla,Math.max(...la)+mla,Math.min(...lo)-mlo,Math.max(...lo)+mlo];
- for(const z of [18,17,16,15,14]){const [x0,y0]=wbXY(B[1],B[2],z),[x1,y1]=wbXY(B[0],B[3],z);const w=Math.ceil(x1-x0),h=Math.ceil(y1-y0);if(w>1500||h>1500)continue;
+ for(const z of [18,17,16,15,14]){let [x0,y0]=wbXY(B[1],B[2],z);const [x1,y1]=wbXY(B[0],B[3],z);x0=Math.floor(x0);y0=Math.floor(y0);const w=Math.ceil(x1-x0),h=Math.ceil(y1-y0);if(w>1500||h>1500)continue;
   const tx0=Math.floor(x0/256),tx1=Math.floor(x1/256),ty0=Math.floor(y0/256),ty1=Math.floor(y1/256);const T=[];for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++)T.push([tx,ty]);if(T.length>64)continue;
   if(z===18){const [cx,cy]=wbXY((B[0]+B[1])/2,(B[2]+B[3])/2,18);if(!(await wbLd(`${WBU}WMTS/1.0.0/default028mm/MapServer/tile/${k}/18/${Math.floor(cy/256)}/${Math.floor(cx/256)}`)))continue}const ims=await Promise.all(T.map(([tx,ty])=>wbLd(`${WBU}WMTS/1.0.0/default028mm/MapServer/tile/${k}/${z}/${ty}/${tx}`)));if(ims.filter(Boolean).length<T.length*0.7)continue;
-  const S=Math.max(1,Math.min(3,Math.round(900/Math.max(w,h))));const c=document.createElement('canvas');c.width=w*S;c.height=h*S;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#222';g.fillRect(0,0,c.width,c.height);
-  T.forEach(([tx,ty],i)=>{if(ims[i])g.drawImage(ims[i],(tx*256-x0)*S,(ty*256-y0)*S,256*S,256*S)});
+  const S=Math.max(1,Math.min(3,Math.round(900/Math.max(w,h))));const nc=document.createElement('canvas');nc.width=w;nc.height=h;const ng=nc.getContext('2d');ng.fillStyle='#222';ng.fillRect(0,0,w,h);
+  T.forEach(([tx,ty],i)=>{if(ims[i])ng.drawImage(ims[i],tx*256-x0,ty*256-y0)});
+  const S2=Math.max(S,Math.min(6,Math.round(1800/Math.max(w,h))));const c=wbUp(nc,0,0,w,h,w*S2,h*S2),g=c.getContext('2d');g.setTransform(S2/S,0,0,S2/S,0,0);
   const XY=(a,b)=>{const [x,y]=wbXY(a,b,z);return [(x-x0)*S,(y-y0)*S]};
   if(P&&P.length>=3){g.beginPath();P.forEach((p,i)=>{const [x,y]=XY(+p[0],+p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.lineJoin='round';g.strokeStyle='#000';g.lineWidth=5;g.stroke();g.strokeStyle='#ffd400';g.lineWidth=2.4;g.setLineDash([9,5]);g.stroke();g.setLineDash([])}
   if(pt){const [x,y]=XY(+pt.la,+pt.lo);const r=11;g.lineWidth=4.5;g.strokeStyle='#000';g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.lineWidth=2.2;g.strokeStyle='#fff';g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.strokeStyle='#ff2d2d';g.lineWidth=2;g.beginPath();g.moveTo(x-r-6,y);g.lineTo(x-r+3,y);g.moveTo(x+r-3,y);g.lineTo(x+r+6,y);g.moveTo(x,y-r-6);g.lineTo(x,y-r+3);g.moveTo(x,y+r-3);g.lineTo(x,y+r+6);g.stroke()}
-  /* مقياس رسم */const mpp=156543.03*Math.cos(cla*Math.PI/180)/2**z/S;const sm=[20,50,100,200,500].find(v=>v/mpp>=70)||500;const sl=sm/mpp;g.fillStyle='rgba(255,255,255,.85)';g.fillRect(8,c.height-24,sl+44,18);g.fillStyle='#000';g.fillRect(12,c.height-12,sl,4);g.font='bold 11px Cairo,sans-serif';g.fillText(sm+' m',sl+16,c.height-10);
-  const u=c.toDataURL('image/jpeg',0.86);WBK.img[key]=u;return u}
+  /* مقياس رسم */const mpp=156543.03*Math.cos(cla*Math.PI/180)/2**z/S;const sm=[20,50,100,200,500].find(v=>v/mpp>=70)||500;const sl=sm/mpp;g.fillStyle='rgba(255,255,255,.85)';g.fillRect(8,h*S-24,sl+44,18);g.fillStyle='#000';g.fillRect(12,h*S-12,sl,4);g.font='bold 11px Cairo,sans-serif';g.fillText(sm+' m',sl+16,h*S-10);
+  const u=c.toDataURL('image/jpeg',0.94);WBK.img[key]=u;return u}
  return null}
 const dcWBKey=k=>k==='tool'?(DCT.res?{x:DCT.res,P:DCT.res.buf?null:DCT.res.PP,pt:DCT.pt}:null):(()=>{const r=findReq(+k);return r&&r.dchk?{x:r.dchk,P:r.poly&&r.poly.length>=3?reqPoly(r):null,pt:reqPt(r)}:null})();
 function dcWBHTML(x,k){const L=x&&x.wb;if(!L)return '';if(!L.length)return `<div class="note" style="margin:8px 0 0">لا توجد صور Esri عالية الدقة متاحة لهذا الموقع${(dcWBKey(k)||{}).P?` · <button type="button" class="btn sm" data-wbrimp="${k}">📥 استيراد صورة من ملف</button><div class="wbrext" data-k="${k}">${wbrExtHTML(x,k)}</div>`:''}</div>`;
@@ -6100,13 +6114,13 @@ async function wbSite(k,pt){const key=k+'|'+(+pt.la).toFixed(6)+','+(+pt.lo).toF
    if((x-cx)**2+(y-cy)**2<=r2){const mx=Math.max(R_,Gc,B),mn=Math.min(R_,Gc,B);if(lum>185&&(mx-mn)/(mx+1e-6)<0.12)bu++;if(lum>35&&lum<95&&B>=R_&&Math.abs(Gc-B)<14&&Gc-R_<16)dk++}}}
   const gv=[...G].map((v,i)=>C[i]?v/C[i]:0),m=gv.reduce((a,b)=>a+b,0)/gv.length,sd=Math.sqrt(gv.reduce((a,b)=>a+(b-m)**2,0)/gv.length)||1;
   /* العرض مقرّب على نقطة البئر (مربع WBV_M×WBV_M م) عشان أي تغيّر عند البئر يبان · الرصد الآلي فوق لسه على المربع الكامل 160 م زي ما هو */
-  const vp=WBV_M/2/mpp,OW=360,S=OW/(2*vp),o=document.createElement('canvas');o.width=OW;o.height=OW;const og=o.getContext('2d');og.imageSmoothingEnabled=true;og.imageSmoothingQuality='high';og.fillStyle='#222';og.fillRect(0,0,OW,OW);og.drawImage(c,cx-vp,cy-vp,2*vp,2*vp,0,0,OW,OW);
+  const vp=WBV_M/2/mpp,OW=360,HQ=3,S=OW/(2*vp),o=wbUp(c,cx-vp,cy-vp,2*vp,2*vp,OW*HQ,OW*HQ),og=o.getContext('2d');og.setTransform(HQ,0,0,HQ,0,0);
   const X=OW/2,Y=OW/2,rr=12;og.setLineDash([5,4]);og.lineWidth=1.6;og.strokeStyle='rgba(255,255,255,.9)';og.beginPath();og.arc(X,Y,WBV_R/mpp*S,0,7);og.stroke();og.setLineDash([]);
   og.lineWidth=4.5;og.strokeStyle='#000';og.beginPath();og.arc(X,Y,rr,0,7);og.stroke();og.lineWidth=2.2;og.strokeStyle='#fff';og.beginPath();og.arc(X,Y,rr,0,7);og.stroke();og.strokeStyle='#ff2d2d';og.lineWidth=2;og.beginPath();og.moveTo(X-rr-7,Y);og.lineTo(X-rr+3,Y);og.moveTo(X+rr-3,Y);og.lineTo(X+rr+7,Y);og.moveTo(X,Y-rr-7);og.lineTo(X,Y-rr+3);og.moveTo(X,Y+rr-3);og.lineTo(X,Y+rr+7);og.stroke();
-  const sl=10/mpp*S;og.fillStyle='rgba(255,255,255,.88)';og.fillRect(6,o.height-22,sl+40,16);og.fillStyle='#000';og.fillRect(10,o.height-11,sl,4);og.font='bold 11px Cairo,sans-serif';og.fillText('10 m',sl+14,o.height-9);
-  og.fillStyle='rgba(255,255,255,.88)';og.fillRect(o.width-22,6,16,20);og.fillStyle='#000';og.font='bold 12px Cairo,sans-serif';og.fillText('N',o.width-18,20);
+  const sl=10/mpp*S;og.fillStyle='rgba(255,255,255,.88)';og.fillRect(6,OW-22,sl+40,16);og.fillStyle='#000';og.fillRect(10,OW-11,sl,4);og.font='bold 11px Cairo,sans-serif';og.fillText('10 m',sl+14,OW-9);
+  og.fillStyle='rgba(255,255,255,.88)';og.fillRect(OW-22,6,16,20);og.fillStyle='#000';og.font='bold 12px Cairo,sans-serif';og.fillText('N',OW-18,20);
   let ob=null;try{const tg=0.6,f=mpp/tg,half2=60/tg,cw=Math.round(w*f),chh=Math.round(h*f),c2=document.createElement('canvas');c2.width=Math.round(2*half2);c2.height=Math.round(2*half2);const g2=c2.getContext('2d',{willReadFrequently:true});g2.drawImage(c,c2.width/2-cw/2,c2.height/2-chh/2,cw,chh);ob=wbObj(g2.getImageData(0,0,c2.width,c2.height).data,c2.width,c2.height,tg)}catch(_){}
-  const res={u:o.toDataURL('image/jpeg',.88),z,mpp:+mpp.toFixed(2),bu:+(bu*mpp*mpp).toFixed(1),dk:+(dk*mpp*mpp).toFixed(1),apv:ob?ob.pv:null,abu:ob?ob.bu:null,lc:ob&&ob.lc?1:0,g:gv.map(v=>+((v-m)/sd).toFixed(2))};WBK.site[key]=res;return res}
+  const res={u:o.toDataURL('image/jpeg',.94),z,mpp:+mpp.toFixed(2),bu:+(bu*mpp*mpp).toFixed(1),dk:+(dk*mpp*mpp).toFixed(1),apv:ob?ob.pv:null,abu:ob?ob.bu:null,lc:ob&&ob.lc?1:0,g:gv.map(v=>+((v-m)/sd).toFixed(2))};WBK.site[key]=res;return res}
  return null}
 const dcSitePt=(P,pt)=>pt||(P&&P.length?{la:P.reduce((a,p)=>a+ +p[0],0)/P.length,lo:P.reduce((a,p)=>a+ +p[1],0)/P.length,c:1}:null);
 /* تحليل كل الإصدارات: تغيّر المشهد عند البئر + ترجيح المنشآت (تلقائي مبدئي) */
@@ -11306,7 +11320,7 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.30-1730';
+const APP_VER='2026.12.30-1744';
 {const b=document.getElementById('verbadge');const m=APP_VER.match(/^(\d+)\.(\d+)\.(\d+)-(\d\d)(\d\d)/);if(b&&m)b.innerHTML=`الإصدار <bdi dir="ltr">${m[3]}/${m[2]}/${m[1]}</bdi> · <bdi dir="ltr">${m[4]}:${m[5]}</bdi>`}
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 

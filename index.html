@@ -2116,7 +2116,7 @@ tr.spsame td{background:color-mix(in srgb,var(--gold) 8%,transparent)}tr.spbad t
       <button class="ibtn" id="backBtn" aria-label="رجوع" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button><button class="mlogo-b" data-go="dash" aria-label="الصفحة الرئيسية"><img class="mlogo" src="" data-logo alt=""></button><span class="mtitle" id="mtitle"></span>
       <div class="gsw"><label class="search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gsearch" autocomplete="off" placeholder="بحث شامل: الطلبات وسجل الآبار بالاسم أو الرقم القومي أو الهاتف أو رقم الملف أو الرخصة…"></label><div class="gres" id="gres" hidden></div></div>
       <button class="pill sync" id="sync" data-sync title="مركز المزامنة"><i></i><span>متزامن</span></button>
-      <span class="pill proto">نموذج أولي</span>
+      <span class="pill proto" id="verbadge"></span>
       <span class="bw"><button class="ibtn bell" id="bellBtn" aria-label="التنبيهات" title="التنبيهات"><svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="bellN"></span></button><div class="gres npanel" id="npanel" hidden></div></span>
       <button class="ibtn" id="themeBtn" aria-label="تبديل المظهر"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button>
       <div class="user" id="userChip"></div>
@@ -11306,7 +11306,8 @@ function vrClick(t){let el;
  return false}
 
 /* ---------- installable app (PWA / APK / Windows) + in-app updates ---------- */
-const APP_VER='2026.12.30-1211';
+const APP_VER='2026.12.30-1728';
+{const b=document.getElementById('verbadge');if(b)b.innerHTML='الإصدار <bdi dir="ltr">'+APP_VER+'</bdi>'}
 const IS_APP=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://')}catch(_){return false}};
 
 /* ===== حفظ التقارير PDF على الموبايل وتطبيق الهاتف (الطباعة غير مدعومة داخل التطبيق) ===== */
